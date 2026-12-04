@@ -1,0 +1,2839 @@
+<!DOCTYPE html>
+<html lang="hu" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Programozási Tételek – Interaktív Szimulátor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Egyedi görgetősáv és finom átmenetek */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.5);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.8);
+        }
+        .array-cell {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .code-line {
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
+
+    <!-- Felső fejléc (Mobil menü gombbal és téma váltóval) -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <button id="mobile-menu-btn" class="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none" aria-label="Menü megnyitása">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+            </button>
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white font-bold shadow-md shadow-brand-500/20">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight">Programozási Tételek</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Interaktív típusalgoritmus szimulátor középiskolásoknak</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button id="theme-toggle" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" title="Téma váltása">
+                <!-- Nap ikon (sötét módban látszik) -->
+                <svg id="sun-icon" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                </svg>
+                <!-- Hold ikon (világos módban látszik) -->
+                <svg id="moon-icon" class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Fő elrendezés: Bal oldali sáv + Jobb oldali munkaterület -->
+    <div class="flex-1 flex relative max-w-[1600px] w-full mx-auto">
+        
+        <!-- Mobil háttér sötétítés -->
+        <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+        <!-- Bal oldali navigációs menü -->
+        <aside id="sidebar" class="fixed lg:sticky top-[61px] left-0 z-40 w-72 h-[calc(100vh-61px)] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 overflow-y-auto transition-transform duration-300 -translate-x-full lg:translate-x-0 flex-shrink-0 p-4 space-y-6">
+            <div>
+                <div class="px-3 mb-2 text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-brand-500"></span>
+                    Egyszerű programozási tételek
+                </div>
+                <nav id="nav-simple" class="space-y-1"></nav>
+            </div>
+
+            <div>
+                <div class="px-3 mb-2 text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                    Összetett típusalgoritmusok
+                </div>
+                <nav id="nav-complex" class="space-y-1"></nav>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/60 text-xs text-slate-600 dark:text-slate-400 space-y-1.5">
+                <p class="font-semibold text-slate-800 dark:text-slate-200">💡 Tipp a tanuláshoz:</p>
+                <p>Minden algoritmusnál <span class="font-mono font-semibold text-brand-600 dark:text-brand-400">0-tól indexeljük</span> a tömbök elemeit, pontosan úgy, ahogy az érettségin és a programozási nyelvekben szokás!</p>
+            </div>
+        </aside>
+
+        <!-- Jobb oldali fő tartalom -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 min-w-0">
+            
+            <!-- 1. Fejléc és Elméleti áttekintő kártya -->
+            <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <span id="algo-category-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                        Egyszerű programozási tétel
+                    </span>
+                    <span class="text-xs font-mono text-slate-400">0-tól induló indexelés</span>
+                </div>
+                <h2 id="algo-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2">
+                    Sorozatszámítás
+                </h2>
+                <p id="algo-description" class="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed mb-4">
+                    Leírás helye...
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-sm">
+                    <div class="bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-xl">
+                        <span class="font-semibold text-slate-800 dark:text-slate-200 block mb-1">🎯 Mikor használjuk?</span>
+                        <span id="algo-when" class="text-slate-600 dark:text-slate-400"></span>
+                    </div>
+                    <div class="bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-xl">
+                        <span class="font-semibold text-slate-800 dark:text-slate-200 block mb-1">🌍 Hétköznapi példa</span>
+                        <span id="algo-example" class="text-slate-600 dark:text-slate-400"></span>
+                    </div>
+                </div>
+                <!-- Speciális megjegyzés (pl. Kiválasztásnál vagy Uniónál) -->
+                <div id="algo-special-note" class="hidden mt-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 text-sm flex items-start gap-2.5">
+                    <span class="text-lg leading-none">⚠️</span>
+                    <div id="algo-special-note-text"></div>
+                </div>
+            </section>
+
+            <!-- 2. Bemenet testreszabása panel -->
+            <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <h3 class="font-bold text-base flex items-center gap-2">
+                        <svg class="w-5 h-5 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                        </svg>
+                        Bemeneti adatok beállítása
+                    </h3>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="btn-random-input" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1.5">
+                            <span>🎲</span> Új véletlen adatok
+                        </button>
+                        <button id="btn-apply-input" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white transition-colors shadow-xs">
+                            Alkalmazás
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dinamikus bemeneti mezők -->
+                <div id="input-controls-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- JS tölti fel -->
+                </div>
+                <!-- Hibaüzenet sáv (alert() helyett) -->
+                <div id="input-error-msg" class="hidden mt-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs sm:text-sm font-medium"></div>
+            </section>
+
+            <!-- 3. Szimulációs vezérlőpult -->
+            <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs sticky top-[69px] z-20">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <!-- Léptető gombok -->
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button id="btn-reset" class="p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm flex items-center gap-1.5 transition-colors" title="Újraindítás">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                            <span class="hidden sm:inline">Elejére</span>
+                        </button>
+
+                        <button id="btn-prev" class="p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm flex items-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none" title="Előző lépés">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                            <span>Előző</span>
+                        </button>
+
+                        <button id="btn-play-pause" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm flex items-center gap-2 transition-colors shadow-sm shadow-brand-500/20">
+                            <svg id="icon-play" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                            <svg id="icon-pause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+                            <span id="play-pause-text">Lejátszás</span>
+                        </button>
+
+                        <button id="btn-next" class="p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm flex items-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none" title="Következő lépés">
+                            <span>Következő</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        </button>
+                    </div>
+
+                    <!-- Lépésszámláló és Sebesség -->
+                    <div class="flex items-center gap-4 sm:gap-6 ml-auto">
+                        <div class="text-xs sm:text-sm font-mono bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg">
+                            Lépés: <span id="step-counter" class="font-bold text-brand-600 dark:text-brand-400">0 / 0</span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <label for="speed-slider" class="text-xs font-medium text-slate-500 dark:text-slate-400 hidden sm:inline">Sebesség:</label>
+                            <input id="speed-slider" type="range" min="1" max="5" value="3" class="w-20 sm:w-24 accent-brand-600 cursor-pointer">
+                            <span id="speed-label" class="text-xs font-mono w-8 text-slate-600 dark:text-slate-300">1.0x</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mi történik most? Magyarázó buborék -->
+                <div class="mt-4 p-3.5 sm:p-4 rounded-xl bg-brand-50/80 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800/60 flex items-start gap-3">
+                    <div class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-sm font-bold">
+                        i
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300 mb-0.5">Mi történik most?</div>
+                        <p id="step-explanation" class="text-sm sm:text-base font-medium text-slate-800 dark:text-slate-100 leading-snug">
+                            Kattints a Következő vagy Lejátszás gombra az algoritmus indításához!
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. Vizuális munkaterület: Tömbök + Memória (Bal/Fent) és Pszeudokód (Jobb/Lent) -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                
+                <!-- Bal oszlop (7/12): Vizuális tömbök és Változók (Memória) -->
+                <div class="xl:col-span-7 space-y-6">
+                    
+                    <!-- Tömbök vizualizációja -->
+                    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-base flex items-center gap-2">
+                                <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
+                                </svg>
+                                Tömbök állapota
+                            </h3>
+                            <!-- Jelmagyarázat -->
+                            <div class="flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
+                                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Vizsgált</span>
+                                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Találat / Kész</span>
+                                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span> Csere / Nem jó</span>
+                            </div>
+                        </div>
+
+                        <!-- Oszlopdiagram nézet rendezésekhez -->
+                        <div id="bars-visualization" class="hidden mb-6 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3">Oszlopdiagram szemléltetés:</div>
+                            <div id="bars-container" class="h-36 flex items-end justify-center gap-2 sm:gap-3 pt-4"></div>
+                        </div>
+
+                        <div id="arrays-visualization" class="space-y-8 overflow-x-auto pb-2">
+                            <!-- Ide renderelődnek a tömbök és mutatók -->
+                        </div>
+
+                        <!-- Kimenet (Ki:) megjelenítése, ha az algoritmus kiír valamit -->
+                        <div id="output-box" class="hidden mt-6 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60">
+                            <div class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-1">Képernyőre írt eredmény (Ki:):</div>
+                            <div id="output-text" class="font-mono font-bold text-base sm:text-lg text-emerald-900 dark:text-emerald-200"></div>
+                        </div>
+                    </section>
+
+                    <!-- Memória / Változók panel -->
+                    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
+                        <h3 class="font-bold text-base mb-4 flex items-center gap-2">
+                            <svg class="w-5 h-5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
+                            </svg>
+                            Memória / Változók értéke
+                        </h3>
+                        <div id="variables-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                            <!-- Változó kártyák -->
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Jobb oszlop (5/12): Pszeudokód kiemeléssel -->
+                <section class="xl:col-span-5 bg-slate-900 text-slate-100 rounded-2xl border border-slate-800 p-5 shadow-md">
+                    <div class="flex items-center justify-between mb-3 pb-3 border-b border-slate-800">
+                        <h3 class="font-bold text-base flex items-center gap-2 text-white">
+                            <svg class="w-5 h-5 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                            </svg>
+                            Pszeudokód (Mondatszerű leírás)
+                        </h3>
+                        <span class="text-xs font-mono text-slate-400 bg-slate-800 px-2.5 py-1 rounded-md">0-s indexelés</span>
+                    </div>
+                    <div id="pseudocode-container" class="font-mono text-xs sm:text-sm leading-relaxed space-y-1 overflow-x-auto">
+                        <!-- Kódsorok -->
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- 5. Önellenőrző mini-kvíz szekció -->
+            <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-xs font-bold uppercase tracking-wider">Önellenőrzés</span>
+                        <h3 class="font-bold text-base text-slate-900 dark:text-white">Megértést ellenőrző kérdések (5 kérdés)</h3>
+                    </div>
+                    <div id="quiz-score-badge" class="text-xs font-mono font-bold px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        Helyes válaszok: 0 / 5
+                    </div>
+                </div>
+                <div id="quiz-list" class="space-y-6">
+                    <!-- Ide renderelődik az 5 kérdés -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // ============================================================================
+        // 1. ADATSTRUKTÚRÁK ÉS ALGORITMUSOK DEFINÍCIÓJA
+        // ============================================================================
+
+        const CONDITIONS = {
+            even: { label: 'páros szám (elem % 2 = 0)', test: x => x % 2 === 0, desc: 'páros' },
+            odd: { label: 'páratlan szám (elem % 2 ≠ 0)', test: x => Math.abs(x % 2) === 1, desc: 'páratlan' },
+            gt50: { label: 'nagyobb, mint 50 (elem > 50)', test: x => x > 50, desc: '50-nél nagyobb' },
+            lt20: { label: 'kisebb, mint 20 (elem < 20)', test: x => x < 20, desc: '20-nál kisebb' },
+            div5: { label: 'osztható 5-tel (elem % 5 = 0)', test: x => x % 5 === 0, desc: '5-tel osztható' }
+        };
+
+        const TRANSFORMS = {
+            double: { label: 'Duplázás (2 * elem)', fn: x => x * 2, desc: 'kétszerese' },
+            square: { label: 'Négyzetre emelés (elem * elem)', fn: x => x * x, desc: 'négyzete' },
+            plus10: { label: '10 hozzáadása (elem + 10)', fn: x => x + 10, desc: '10-zel növelt értéke' },
+            half: { label: 'Felezés egészosztással (elem div 2)', fn: x => Math.floor(x / 2), desc: 'fele' }
+        };
+
+        const ALGORITHMS = [
+            // --- EGYSZERŰ PROGRAMOZÁSI TÉTELEK ---
+            {
+                id: 'sorozatszamitas',
+                category: 'simple',
+                name: 'Sorozatszámítás',
+                description: 'Egy számsorozat (tömb) elemeit egyetlen értékké vonjuk össze egy adott művelet segítségével – leggyakrabban összeadjuk őket.',
+                when: 'Amikor egy sorozat összes elemének összegére, szorzatára vagy átlagára van szükségünk.',
+                example: 'Összeadjuk a heti bevásárlás blokkjain szereplő összegeket, hogy megtudjuk, mennyit költöttünk összesen.',
+                inputType: 'single',
+                quizzes: [
+                    {
+                        question: '1. Milyen kezdőértéket kell adni az "összeg" változónak a ciklus előtt, ha a sorozat elemeit összeadni szeretnénk?',
+                        options: [
+                            { text: '0-t, mert a 0 az összeadás neutrális (semleges) eleme.', correct: true },
+                            { text: '1-et, mert az első elemtől indulunk.', correct: false },
+                            { text: 'A tömb elemszámát.', correct: false }
+                        ],
+                        explanation: 'Helyes! Összeadásnál 0-ról indulunk, hogy az első elem hozzáadásakor pontosan az első elem értékét kapjuk.'
+                    },
+                    {
+                        question: '2. Mi változna a tételben, ha a sorozat elemeinek SZORZATÁT szeretnénk kiszámítani?',
+                        options: [
+                            { text: 'Az összeg (szorzat) kezdőértéke 1 lenne, a cikluson belül pedig szorzást (*) használnánk.', correct: true },
+                            { text: 'Semmi nem változna, csak a változó neve.', correct: false },
+                            { text: 'A ciklusnak visszafelé kellene futnia.', correct: false }
+                        ],
+                        explanation: 'Pontos! Ha 0-ról indulnánk, a szorzat mindig 0 maradna, ezért szorzásnál 1 a kezdőérték.'
+                    },
+                    {
+                        question: '3. Hányszor fut le a ciklusmag egy 8 elemű tömb esetén a Sorozatszámításnál?',
+                        options: [
+                            { text: 'Pontosan 8-szor, mert minden egyes elemet fel kell dolgozni.', correct: true },
+                            { text: '7-szer, mert az első elemet kihagyjuk.', correct: false },
+                            { text: 'Csak az első páros elemig.', correct: false }
+                        ],
+                        explanation: 'Így van! A sorozatszámítás minden elemre végrehajtja a műveletet, tehát N elemnél N-szer fut le.'
+                    },
+                    {
+                        question: '4. Mit kapunk, ha a Sorozatszámítás végén az "összeg" értékét elosztjuk a sorozat elemszámával (feltéve, hogy nem üres)?',
+                        options: [
+                            { text: 'A sorozat elemeinek számtani átlagát.', correct: true },
+                            { text: 'A sorozat legnagyobb elemét.', correct: false },
+                            { text: 'A sorozat legkisebb elemét.', correct: false }
+                        ],
+                        explanation: 'Így van! Az összeg és az elemszám hányadosa adja meg az átlagot.'
+                    },
+                    {
+                        question: '5. Mi történik, ha a számsorozatban negatív számok is szerepelnek a Sorozatszámítás során?',
+                        options: [
+                            { text: 'Az összeadás elvégzi a kivonásnak megfelelő csökkentést, az algoritmus hibátlanul működik.', correct: true },
+                            { text: 'A ciklus azonnal leáll a negatív számnál.', correct: false },
+                            { text: 'A negatív számokat automatikusan 0-ra cseréli.', correct: false }
+                        ],
+                        explanation: 'Helyes! Negatív szám hozzáadásával az összeg csökken, a tétel logikája változatlan.'
+                    }
+                ],
+                pseudocode: [
+                    'összeg := 0',
+                    'Ciklus számsorozat minden elem-ére',
+                    '    összeg = összeg + elem',
+                    'Ciklus vége'
+                ],
+                generateSteps(state) {
+                    const arr = [...state.arrA];
+                    const steps = [];
+                    let sum = 0;
+
+                    steps.push({
+                        line: 0,
+                        vars: { 'összeg': 0, 'elem': '-' },
+                        arrays: [{ name: 'számsorozat', data: arr, pointers: {}, states: {} }],
+                        explanation: 'Kezdetben az összeg változót 0-ra állítjuk, mert még egyetlen elemet sem adtunk hozzá.'
+                    });
+
+                    for (let i = 0; i < arr.length; i++) {
+                        const elem = arr[i];
+                        steps.push({
+                            line: 1,
+                            vars: { 'összeg': sum, 'elem': elem, 'index': i },
+                            arrays: [{
+                                name: 'számsorozat',
+                                data: arr,
+                                pointers: { [i]: ['elem'] },
+                                states: { [i]: 'active' }
+                            }],
+                            explanation: `Vesszük a sorozat következő (index: ${i}) elemét, amelynek értéke: ${elem}.`
+                        });
+
+                        const oldSum = sum;
+                        sum += elem;
+                        steps.push({
+                            line: 2,
+                            vars: { 'összeg': sum, 'elem': elem, 'index': i },
+                            arrays: [{
+                                name: 'számsorozat',
+                                data: arr,
+                                pointers: { [i]: ['elem'] },
+                                states: { [i]: 'success' }
+                            }],
+                            explanation: `Hozzáadjuk az aktuális elemet (${elem}) az eddigi összeghez (${oldSum}). Az új összeg: ${sum}.`
+                        });
+                    }
+
+                    steps.push({
+                        line: 3,
+                        vars: { 'összeg': sum, 'elem': '-' },
+                        arrays: [{
+                            name: 'számsorozat',
+                            data: arr,
+                            pointers: {},
+                            states: Object.fromEntries(arr.map((_, idx) => [idx, 'success']))
+                        }],
+                        output: `A sorozat elemeinek összege: ${sum}`,
+                        explanation: `A ciklus véget ért, minden elemet feldolgoztunk. A sorozat elemeinek összege: ${sum}.`
+                    });
+
+                    return steps;
+                }
+            },
+            {
+                id: 'eldontes',
+                category: 'simple',
+                name: 'Eldöntés',
+                description: 'Megállapítja, hogy egy adott tulajdonságú elem megtalálható-e a sorozatban. Amint talál egyet, azonnal megáll (nem vizsgálja tovább a tömböt)!',
+                when: 'Amikor csak arra vagyunk kíváncsiak, hogy VAN-e legalább egy megfelelő elem (igen/nem válasz).',
+                example: 'Megnézzük, van-e elégtelen (1-es) osztályzat a naplóban. Az első 1-esnél már tudjuk, hogy van.',
+                inputType: 'single_cond',
+                quizzes: [
+                    {
+                        question: '1. Miért áll meg az Eldöntés ciklusa azonnal az első megfelelő elemnél?',
+                        options: [
+                            { text: 'Mert a kérdés csak az, hogy VAN-e ilyen elem; az első találat után már biztos az "igen" válasz.', correct: true },
+                            { text: 'Mert a tömb többi elemét törli a memóriából.', correct: false },
+                            { text: 'Nem áll meg, mindig végigmegy az egész tömbön.', correct: false }
+                        ],
+                        explanation: 'Pontos! Ha már találtunk egy keresett tulajdonságú elemet, felesleges tovább keresni.'
+                    },
+                    {
+                        question: '2. Miért szerepel a feltételben a "NEM adott tulajdonságú" kitétel?',
+                        options: [
+                            { text: 'Mert amíg NEM találtuk meg a keresett elemet, addig kell tovább lépnünk a következő indexre.', correct: true },
+                            { text: 'Mert azokat az elemeket keressük, amelyek nem jók.', correct: false },
+                            { text: 'Csak véletlenül került bele a negáció.', correct: false }
+                        ],
+                        explanation: 'Így van! Az "amíg" ciklus addig ismétlődik, amíg a feltétel igaz – tehát amíg még nem találtunk megfelelő elemet.'
+                    },
+                    {
+                        question: '3. Milyen értéket vesz fel az "index" a ciklus végén, ha egy 6 elemű tömbben NINCS keresett elem?',
+                        options: [
+                            { text: '6-ot (vagyis megegyezik a sokaság_elemszámával).', correct: true },
+                            { text: '5-öt (az utolsó elem indexét).', correct: false },
+                            { text: '0-t, mert visszaáll az elejére.', correct: false }
+                        ],
+                        explanation: 'Helyes! A 0, 1, 2, 3, 4, 5 indexek után az index 6-ra nő, ekkor az "index < 6" feltétel hamis lesz, és a ciklus megáll.'
+                    },
+                    {
+                        question: '4. Miért fontos az "index < sokaság_elemszáma" feltétel az "ÉS" kapcsolat elején?',
+                        options: [
+                            { text: 'Hogy elkerüljük a tömb túlindexelését a sorozat végén, amikor már nincs több vizsgálható elem.', correct: true },
+                            { text: 'Mert nélküle a tömb elemei fordított sorrendben jelennek meg.', correct: false },
+                            { text: 'Mert így mindig csak a páros indexű elemeket nézzük.', correct: false }
+                        ],
+                        explanation: 'Így van! Ha az index elérte a tömb méretét, a sokaság[index] már érvénytelen memóriahelyre mutatna.'
+                    },
+                    {
+                        question: '5. Mit ad vissza az Eldöntés egy teljesen ÜRES (0 elemű) sorozatra?',
+                        options: [
+                            { text: 'Azt, hogy nincs adott tulajdonságú elem (a ciklus 0-szor fut le, index = 0 nem kisebb, mint 0).', correct: false },
+                            { text: 'Azt, hogy van adott tulajdonságú elem.', correct: false },
+                            { text: 'Azt, hogy nincs adott tulajdonságú elem, mert a 0 < 0 feltétel rögtön hamis.', correct: true }
+                        ],
+                        explanation: 'Helyes! Üres tömbben nincs semmilyen tulajdonságú elem.'
+                    }
+                ],
+                pseudocode: [
+                    'index := 0',
+                    'Ciklus amíg index < sokaság_elemszáma és NEM adott tulajdonságú sokaság[index]',
+                    '    index := index + 1',
+                    'Ciklus vége',
+                    'Ha index < sokaság_elemszáma, akkor',
+                    '    Ki: van adott tulajdonságú elem',
+                    'Különben',
+                    '    Ki: nincs adott tulajdonságú elem',
+                    'Elágazás vége'
+                ],
+                generateSteps(state) {
+                    const arr = [...state.arrA];
+                    const cond = CONDITIONS[state.condition];
+                    const n = arr.length;
+                    const steps = [];
+                    let index = 0;
+
+                    steps.push({
+                        line: 0,
+                        vars: { index: 0, sokaság_elemszáma: n },
+                        arrays: [{ name: 'sokaság', data: arr, pointers: { 0: ['index'] }, states: {} }],
+                        explanation: `Indulunk a tömb elejéről: az index változót 0-ra állítjuk. Keresett tulajdonság: ${cond.desc}.`
+                    });
+
+                    while (index < n && !cond.test(arr[index])) {
+                        steps.push({
+                            line: 1,
+                            vars: { index, sokaság_elemszáma: n, [`sokaság[${index}]`]: arr[index] },
+                            arrays: [{
+                                name: 'sokaság',
+                                data: arr,
+                                pointers: { [index]: ['index'] },
+                                states: { [index]: 'active' }
+                            }],
+                            explanation: `Ellenőrizzük: index (${index}) < ${n} igaz, és sokaság[${index}] (${arr[index]}) NEM ${cond.desc}. Mivel a feltétel igaz, lépünk tovább.`
+                        });
+
+                        index++;
+                        steps.push({
+                            line: 2,
+                            vars: { index, sokaság_elemszáma: n },
+                            arrays: [{
+                                name: 'sokaság',
+                                data: arr,
+                                pointers: index < n ? { [index]: ['index'] } : {},
+                                states: { [index - 1]: 'muted' }
+                            }],
+                            explanation: `Növeljük az index értékét 1-gyel. Új index: ${index}.`
+                        });
+                    }
+
+                    // Ciklus megállási feltétel vizsgálata
+                    if (index < n) {
+                        steps.push({
+                            line: 1,
+                            vars: { index, sokaság_elemszáma: n, [`sokaság[${index}]`]: arr[index] },
+                            arrays: [{
+                                name: 'sokaság',
+                                data: arr,
+                                pointers: { [index]: ['index'] },
+                                states: { [index]: 'success' }
+                            }],
+                            explanation: `Megállunk! A sokaság[${index}] értéke (${arr[index]}) ${cond.desc}, így a "NEM adott tulajdonságú" feltétel hamis lett.`
+                        });
+                    } else {
+                        steps.push({
+                            line: 1,
+                            vars: { index, sokaság_elemszáma: n },
+                            arrays: [{
+                                name: 'sokaság',
+                                data: arr,
+                                pointers: {},
+                                states: Object.fromEntries(arr.map((_, idx) => [idx, 'muted']))
+                            }],
+                            explanation: `Megállunk! Az index (${index}) elérte a sokaság elemszámát (${n}), végignéztük az összes elemet.`
+                        });
+                    }
+
+                    steps.push({
+                        line: 3,
+                        vars: { index, sokaság_elemszáma: n },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: index < n ? { [index]: ['index'] } : {},
+                            states: index < n ? { [index]: 'success' } : {}
+                        }],
+                        explanation: 'A ciklus véget ért.'
+                    });
+
+                    const found = index < n;
+                    steps.push({
+                        line: 4,
+                        vars: { index, sokaság_elemszáma: n },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: found ? { [index]: ['index'] } : {},
+                            states: found ? { [index]: 'success' } : {}
+                        }],
+                        explanation: `Megvizsgáljuk, miért állt meg a ciklus: index (${index}) < ${n} feltétel ${found ? 'IGAZ (találtunk megfelelő elemet!)' : 'HAMIS (végigértünk találat nélkül).'}`
+                    });
+
+                    steps.push({
+                        line: found ? 5 : 7,
+                        vars: { index, sokaság_elemszáma: n },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: found ? { [index]: ['index'] } : {},
+                            states: found ? { [index]: 'success' } : Object.fromEntries(arr.map((_, idx) => [idx, 'error']))
+                        }],
+                        output: found ? 'van adott tulajdonságú elem' : 'nincs adott tulajdonságú elem',
+                        explanation: found
+                            ? `Kiírjuk az eredményt: "van adott tulajdonságú elem" (a ${index}. indexen lévő ${arr[index]}).`
+                            : 'Kiírjuk az eredményt: "nincs adott tulajdonságú elem".'
+                    });
+
+                    return steps;
+                }
+            },
+            {
+                id: 'kivalasztas',
+                category: 'simple',
+                name: 'Kiválasztás',
+                description: 'Meghatározza egy olyan elem pontos helyét (indexét), amelyről BIZTOSAN tudjuk, hogy benne van a sorozatban.',
+                when: 'Amikor garantált, hogy létezik a keresett tulajdonságú elem, és csak az indexére vagyunk kíváncsiak.',
+                example: 'Tudjuk, hogy a születésnapunk szerepel a naptárban, és megkeressük, melyik napon van.',
+                specialNote: 'Fontos különbség az Eldöntéshez és Kereséshez képest: itt nincs szükség az "index < elemszám" vizsgálatra, mert a tétel előfeltétele, hogy biztosan van ilyen elem! Ha mégsem lenne, a program túlindexelne (hibára futna). Ezért itt a bemenet automatikusan tartalmaz legalább egy megfelelő elemet.',
+                inputType: 'single_cond_guaranteed',
+                quizzes: [
+                    {
+                        question: '1. Miért hiányzik a Kiválasztás ciklusfeltételéből az "index < sokaság_elemszáma" vizsgálat?',
+                        options: [
+                            { text: 'Mert a tétel előfeltétele, hogy biztosan létezik keresett elem, így előbb-utóbb biztosan megáll.', correct: true },
+                            { text: 'Mert végtelen ciklust szeretnénk írni.', correct: false },
+                            { text: 'Mert a tömb mindig 100 elemű.', correct: false }
+                        ],
+                        explanation: 'Így van! Mivel garantált a találat, a ciklus még a tömb vége előtt meg fog állni.'
+                    },
+                    {
+                        question: '2. Mi történik a gyakorlatban, ha mégis olyan tömbre indítjuk el a Kiválasztást, amelyben NINCS keresett elem?',
+                        options: [
+                            { text: 'A program túlindexel a tömb végén (futási hibát okoz, vagy memóriaszemétre fut).', correct: true },
+                            { text: 'Automatikusan kiírja, hogy "nincs találat".', correct: false },
+                            { text: 'Visszaadja a 0. elemet.', correct: false }
+                        ],
+                        explanation: 'Pontos! Ezért csak akkor szabad Kiválasztást használni, ha 100%-ig biztosak vagyunk a találatban.'
+                    },
+                    {
+                        question: '3. Ha több keresett tulajdonságú elem is van a sorozatban, melyiknek a helyét adja meg a Kiválasztás?',
+                        options: [
+                            { text: 'Az első (legkisebb indexű) megfelelő elemét.', correct: true },
+                            { text: 'Az utolsó megfelelő elemét.', correct: false },
+                            { text: 'Mindegyikét egyszerre.', correct: false }
+                        ],
+                        explanation: 'Helyes! Mivel a 0. indextől indul és az első találatnál megáll, mindig az első előfordulás indexét kapjuk meg.'
+                    },
+                    {
+                        question: '4. Ha a keresett elem a tömb legelső (0. indexű) helyén van, hányszor fut le a "növeljük az indexet" lépés?',
+                        options: [
+                            { text: '0-szor, mert a ciklus feltétele már az első vizsgálatnál hamis lesz.', correct: true },
+                            { text: '1-szer, hogy ellenőrizze a következő elemet is.', correct: false },
+                            { text: 'Annyiszor, ahány elem van a tömbben.', correct: false }
+                        ],
+                        explanation: 'Pontos! A 0. elem már megfelel a feltételnek, így a ciklusmag egyszer sem hajtódik végre.'
+                    },
+                    {
+                        question: '5. Milyen indexet kapunk a Kiválasztás végén, ha a 3. indexű elem (a 4. elem) felel meg először a feltételnek?',
+                        options: [
+                            { text: '3-at (mert 0-tól indexelünk).', correct: true },
+                            { text: '4-et (mert a sorszáma 4).', correct: false },
+                            { text: '2-t.', correct: false }
+                        ],
+                        explanation: 'Így van! Az "index" változó a 0-tól induló tömbindexet tárolja, ami itt 3.'
+                    }
+                ],
+                pseudocode: [
+                    'index := 0',
+                    'Ciklus amíg sokaság[index] NEM adott tulajdonságú',
+                    '    index := index + 1',
+                    'Ciklus vége'
+                ],
+                generateSteps(state) {
+                    const arr = [...state.arrA];
+                    const cond = CONDITIONS[state.condition];
+                    const steps = [];
+                    let index = 0;
+
+                    steps.push({
+                        line: 0,
+                        vars: { index: 0 },
+                        arrays: [{ name: 'sokaság', data: arr, pointers: { 0: ['index'] }, states: {} }],
+                        explanation: `Kezdjük a keresést a 0. indextől. Mivel tudjuk, hogy biztosan van ${cond.desc} elem, nem kell a tömb végét figyelni.`
+                    });
+
+                    while (index < arr.length && !cond.test(arr[index])) {
+                        steps.push({
+                            line: 1,
+                            vars: { index, [`sokaság[${index}]`]: arr[index] },
+                            arrays: [{
+                                name: 'sokaság',
+                                data: arr,
+                                pointers: { [index]: ['index'] },
+                                states: { [index]: 'active' }
+                            }],
+                            explanation: `A sokaság[${index}] értéke (${arr[index]}) NEM ${cond.desc}, ezért lépünk a következő elemre.`
+                        });
+
+                        index++;
+                        steps.push({
+                            line: 2,
+                            vars: { index },
+                            arrays: [{
+                                name: 'sokaság',
+                                data: arr,
+                                pointers: { [index]: ['index'] },
+                                states: { [index - 1]: 'muted' }
+                            }],
+                            explanation: `Az index értékét növeljük 1-gyel: index = ${index}.`
+                        });
+                    }
+
+                    steps.push({
+                        line: 1,
+                        vars: { index, [`sokaság[${index}]`]: arr[index] },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: { [index]: ['index'] },
+                            states: { [index]: 'success' }
+                        }],
+                        explanation: `A sokaság[${index}] értéke (${arr[index]}) ${cond.desc}! A ciklus feltétele hamis lett, ezért kilépünk.`
+                    });
+
+                    steps.push({
+                        line: 3,
+                        vars: { index, [`sokaság[${index}]`]: arr[index] },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: { [index]: ['index'] },
+                            states: { [index]: 'success' }
+                        }],
+                        output: `A keresett elem indexe: ${index} (értéke: ${arr[index]})`,
+                        explanation: `Ciklus vége. Megtaláltuk a keresett elemet a ${index}. indexen (emberi sorszámozással a ${index + 1}. helyen).`
+                    });
+
+                    return steps;
+                }
+            },
+            {
+                id: 'kereses',
+                category: 'simple',
+                name: 'Keresés (Lineáris keresés)',
+                description: 'Az Eldöntés és a Kiválasztás kombinációja: megvizsgálja, hogy van-e adott tulajdonságú elem, és ha van, megadja a helyét (sorszámát / indexét) is.',
+                when: 'Amikor nem tudjuk biztosan, hogy benne van-e a keresett elem a tömbben, de ha igen, tudni akarjuk a helyét.',
+                example: 'Kikeresünk egy nevet a telefonkönyvből: ha benne van, megkapjuk a számát, ha nincs, kiírja, hogy nincs találat.',
+                inputType: 'single_cond',
+                quizzes: [
+                    {
+                        question: '1. Mit jelent a ciklus után, ha az "index < sokaság_elemszáma" feltétel HAMIS lesz?',
+                        options: [
+                            { text: 'Végigértünk az egész tömbön találat nélkül (nincs ilyen elem).', correct: true },
+                            { text: 'A tömb legelső eleme volt a keresett elem.', correct: false },
+                            { text: 'A tömb összes eleme megfelelt a feltételnek.', correct: false }
+                        ],
+                        explanation: 'Pontosan! Ha az index elérte a tömb elemszámát, egyetlen elemnél sem állt meg a keresés.'
+                    },
+                    {
+                        question: '2. Miért írja a pszeudokód találat esetén, hogy az elem az "index+1-edik"?',
+                        options: [
+                            { text: 'Mert a tömböt 0-tól indexeljük, de a hétköznapi életben 1-től sorszámozunk.', correct: true },
+                            { text: 'Mert a keresett elem mindig eggyel hátrébb van.', correct: false },
+                            { text: 'Mert az index változót 1-ről indítottuk.', correct: false }
+                        ],
+                        explanation: 'Így van! A 0. indexű elem az 1. elem a sorban, a 2. indexű pedig a 3. elem.'
+                    },
+                    {
+                        question: '3. Melyik két egyszerű programozási tétel ötvözete a Lineáris keresés?',
+                        options: [
+                            { text: 'Az Eldöntés és a Kiválasztás tételéé.', correct: true },
+                            { text: 'A Sorozatszámítás és a Maximumkiválasztás tételéé.', correct: false },
+                            { text: 'A Másolás és a Kiválogatás tételéé.', correct: false }
+                        ],
+                        explanation: 'Helyes! Először eldönti, hogy van-e ilyen elem, és ha igen, kiválasztja (megadja) a pozícióját.'
+                    },
+                    {
+                        question: '4. Ha a keresett tulajdonságú elem a 2. indexű helyen van, mit ír ki a Keresés a pszeudokód szerint?',
+                        options: [
+                            { text: 'Azt, hogy a keresett tulajdonságú elem a 3-adik (index + 1 = 2 + 1 = 3).', correct: true },
+                            { text: 'Azt, hogy a 2-adik.', correct: false },
+                            { text: 'Azt, hogy nem volt keresett tulajdonságú elem.', correct: false }
+                        ],
+                        explanation: 'Pontos! A kiírásban "index+1-edik" szerepel, ami 2-es index esetén 3-adikat jelent.'
+                    },
+                    {
+                        question: '5. Ha az 5 elemű tömbben egyetlen elem sem felel meg a feltételnek, mi lesz az "index" értéke a végén?',
+                        options: [
+                            { text: '5, ezért az "index < 5" feltétel hamis, és kiírja, hogy nem volt ilyen elem.', correct: true },
+                            { text: '4, és kiírja az utolsó elemet.', correct: false },
+                            { text: '-1.', correct: false }
+                        ],
+                        explanation: 'Így van! A 4. index után az index 5-re nő, kilép a ciklusból, és az elágazás a "különben" ágra fut.'
+                    }
+                ],
+                pseudocode: [
+                    'index := 0',
+                    'Ciklus amíg index < sokaság_elemszáma és NEM adott tulajdonságú sokaság[index]',
+                    '    index := index + 1',
+                    'Ciklus vége',
+                    'Ha index < sokaság_elemszáma, akkor',
+                    '    Ki: A keresett tulajdonságú elem az index+1-edik.',
+                    'különben',
+                    '    Ki: Nem volt keresett tulajdonságú elem.',
+                    'Elágazás vége'
+                ],
+                generateSteps(state) {
+                    const arr = [...state.arrA];
+                    const cond = CONDITIONS[state.condition];
+                    const n = arr.length;
+                    const steps = [];
+                    let index = 0;
+
+                    steps.push({
+                        line: 0,
+                        vars: { index: 0, sokaság_elemszáma: n },
+                        arrays: [{ name: 'sokaság', data: arr, pointers: { 0: ['index'] }, states: {} }],
+                        explanation: `Beállítjuk az indexet 0-ra. Keresett tulajdonság: ${cond.desc}.`
+                    });
+
+                    while (index < n && !cond.test(arr[index])) {
+                        steps.push({
+                            line: 1,
+                            vars: { index, sokaság_elemszáma: n, [`sokaság[${index}]`]: arr[index] },
+                            arrays: [{
+                                name: 'sokaság',
+                                data: arr,
+                                pointers: { [index]: ['index'] },
+                                states: { [index]: 'active' }
+                            }],
+                            explanation: `index (${index}) < ${n} és sokaság[${index}] (${arr[index]}) NEM ${cond.desc} -> tovább lépünk.`
+                        });
+
+                        index++;
+                        steps.push({
+                            line: 2,
+                            vars: { index, sokaság_elemszáma: n },
+                            arrays: [{
+                                name: 'sokaság',
+                                data: arr,
+                                pointers: index < n ? { [index]: ['index'] } : {},
+                                states: { [index - 1]: 'muted' }
+                            }],
+                            explanation: `Növeljük az indexet: index = ${index}.`
+                        });
+                    }
+
+                    const found = index < n;
+                    steps.push({
+                        line: 1,
+                        vars: { index, sokaság_elemszáma: n, ...(found ? { [`sokaság[${index}]`]: arr[index] } : {}) },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: found ? { [index]: ['index'] } : {},
+                            states: found ? { [index]: 'success' } : Object.fromEntries(arr.map((_, idx) => [idx, 'muted']))
+                        }],
+                        explanation: found
+                            ? `Megállunk, mert sokaság[${index}] (${arr[index]}) ${cond.desc}!`
+                            : `Megállunk, mert index (${index}) elérte a sokaság elemszámát (${n}).`
+                    });
+
+                    steps.push({
+                        line: 3,
+                        vars: { index, sokaság_elemszáma: n },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: found ? { [index]: ['index'] } : {},
+                            states: found ? { [index]: 'success' } : {}
+                        }],
+                        explanation: 'Ciklus vége.'
+                    });
+
+                    steps.push({
+                        line: 4,
+                        vars: { index, sokaság_elemszáma: n },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: found ? { [index]: ['index'] } : {},
+                            states: found ? { [index]: 'success' } : {}
+                        }],
+                        explanation: `Ellenőrizzük: index (${index}) < ${n}? A válasz: ${found ? 'IGAZ' : 'HAMIS'}.`
+                    });
+
+                    steps.push({
+                        line: found ? 5 : 7,
+                        vars: { index, sokaság_elemszáma: n },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: found ? { [index]: ['index'] } : {},
+                            states: found ? { [index]: 'success' } : Object.fromEntries(arr.map((_, idx) => [idx, 'error']))
+                        }],
+                        output: found
+                            ? `A keresett tulajdonságú elem az ${index + 1}-edik. (index: ${index}, érték: ${arr[index]})`
+                            : 'Nem volt keresett tulajdonságú elem.',
+                        explanation: found
+                            ? `Mivel 0-tól indexelünk, a ${index}. indexű elem a sorozat ${index + 1}. eleme.`
+                            : 'Mivel végigértünk a tömbön, kiírjuk, hogy nincs ilyen elem.'
+                    });
+
+                    return steps;
+                }
+            },
+            {
+                id: 'maximumkivalasztas',
+                category: 'simple',
+                name: 'Maximumkiválasztás',
+                description: 'Megkeresi egy sorozat legnagyobb értékű elemét és annak helyét (indexét). Az első elemet tekinti kezdeti maximumnak, majd a többit ehhez hasonlítja.',
+                when: 'Amikor a legnagyobb (vagy a reláció megfordításával a legkisebb) értéket és annak pozícióját keressük.',
+                example: 'Megkeressük az osztály legmagasabb tanulóját, vagy a legdrágább terméket a boltban.',
+                inputType: 'single',
+                quizzes: [
+                    {
+                        question: '1. Hányadik indextől indul a ciklus a Maximumkiválasztás tételnél, ha 0-tól indexeljük a tömböt?',
+                        options: [
+                            { text: '1-től, mert a 0. elemet már beállítottuk kezdeti maximumnak.', correct: true },
+                            { text: '0-tól, hogy önmagával is összehasonlítsuk.', correct: false },
+                            { text: '2-től, mert az első kettőt kihagyjuk.', correct: false }
+                        ],
+                        explanation: 'Helyes! Mivel maximum := sokaság[0], felesleges a 0. elemet önmagával összehasonlítani, így 1-től indulunk.'
+                    },
+                    {
+                        question: '2. Miért NEM jó ötlet a "maximum" változót 0-ról indítani (maximum := 0)?',
+                        options: [
+                            { text: 'Mert ha a tömbben csupa negatív szám van (pl. -15, -4, -9), akkor a 0 maradna a maximum, ami nincs is a tömbben!', correct: true },
+                            { text: 'Mert a 0 nem tárolható változóban.', correct: false },
+                            { text: 'Mert akkor a maximum_indexe is 0 lenne.', correct: false }
+                        ],
+                        explanation: 'Nagyszerű! Mindig a sorozat első elemét (sokaság[0]) választjuk kezdeti maximumnak, így negatív számoknál is hibátlanul működik.'
+                    },
+                    {
+                        question: '3. Hogyan módosítanád a pszeudokódot, ha több egyforma legnagyobb elem esetén az UTOLSÓ helyét szeretnéd megkapni?',
+                        options: [
+                            { text: 'A "Ha sokaság[index] > maximum" feltételt "≥" (nagyobb vagy egyenlő) jelre cserélnénk.', correct: true },
+                            { text: 'A ciklust 0-tól indítanánk.', correct: false },
+                            { text: 'A relációs jelet "<" (kisebb) jelre cserélnénk.', correct: false }
+                        ],
+                        explanation: 'Pontos! Szigorú ">" esetén csak a szigorúan nagyobb elem írja felül a maximumot (az első marad), míg "≥" esetén az egyenlő is felülírja (az utolsó marad).'
+                    },
+                    {
+                        question: '4. Hogyan alakíthatnánk át a Maximumkiválasztást Minimumkiválasztássá (legkisebb elem és helye)?',
+                        options: [
+                            { text: 'A "sokaság[index] > maximum" feltételt "<" jelre cseréljük (a változónevek maradhatnak).', correct: true },
+                            { text: 'A ciklust visszafelé indítjuk N-1-től 0-ig.', correct: false },
+                            { text: 'Elhagyjuk a "maximum_indexe" változót.', correct: false }
+                        ],
+                        explanation: 'Helyes! Ha kisebb elemet keresünk, akkor a "<" relációval frissítjük az aktuális rekordot.'
+                    },
+                    {
+                        question: '5. Ha a tömb minden eleme egyforma (pl. [8, 8, 8, 8]), melyik indexet adja meg ez a pszeudokód?',
+                        options: [
+                            { text: 'A 0-ás indexet, mert a szigorú ">" feltétel egyszer sem teljesül a ciklus során.', correct: true },
+                            { text: 'A 3-as (utolsó) indexet.', correct: false },
+                            { text: 'Hibát jelez, mert nincs egyértelmű maximum.', correct: false }
+                        ],
+                        explanation: 'Így van! Mivel 8 > 8 hamis, a kezdeti 0. index megmarad.'
+                    }
+                ],
+                pseudocode: [
+                    'maximum := sokaság[0]',
+                    'maximum_indexe := 0',
+                    'Ciklus index := 1-től (sokaság_elemszáma - 1)-ig',
+                    '    Ha sokaság[index] > maximum, akkor',
+                    '        maximum := sokaság[index]',
+                    '        maximum_indexe := index',
+                    '    Elágazás vége',
+                    'Ciklus vége'
+                ],
+                generateSteps(state) {
+                    const arr = [...state.arrA];
+                    const n = arr.length;
+                    const steps = [];
+                    let maxVal = arr[0];
+                    let maxIdx = 0;
+
+                    steps.push({
+                        line: 0,
+                        vars: { maximum: maxVal, maximum_indexe: '-' },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: { 0: ['max'] },
+                            states: { 0: 'success' }
+                        }],
+                        explanation: `Feltételezzük, hogy az első (0. indexű) elem a legnagyobb: maximum := ${maxVal}.`
+                    });
+
+                    steps.push({
+                        line: 1,
+                        vars: { maximum: maxVal, maximum_indexe: 0 },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: { 0: ['maximum_indexe'] },
+                            states: { 0: 'success' }
+                        }],
+                        explanation: 'Elmentjük a maximum helyét is: maximum_indexe := 0.'
+                    });
+
+                    for (let index = 1; index < n; index++) {
+                        steps.push({
+                            line: 2,
+                            vars: { maximum: maxVal, maximum_indexe: maxIdx, index },
+                            arrays: [{
+                                name: 'sokaság',
+                                data: arr,
+                                pointers: {
+                                    [maxIdx]: ['maximum_indexe'],
+                                    [index]: [...(index === maxIdx ? ['maximum_indexe'] : []), 'index']
+                                },
+                                states: { [maxIdx]: 'success', [index]: 'active' }
+                            }],
+                            explanation: `Lépünk az index = ${index} elemre (értéke: ${arr[index]}).`
+                        });
+
+                        const isGreater = arr[index] > maxVal;
+                        steps.push({
+                            line: 3,
+                            vars: { maximum: maxVal, maximum_indexe: maxIdx, index, [`sokaság[${index}]`]: arr[index] },
+                            arrays: [{
+                                name: 'sokaság',
+                                data: arr,
+                                pointers: { [maxIdx]: ['maximum_indexe'], [index]: ['index'] },
+                                states: { [maxIdx]: 'success', [index]: isGreater ? 'active' : 'muted' }
+                            }],
+                            explanation: `Összehasonlítjuk: sokaság[${index}] (${arr[index]}) > maximum (${maxVal})? ${isGreater ? 'IGAZ! Új csúcsot találtunk!' : 'HAMIS, marad a régi maximum.'}`
+                        });
+
+                        if (isGreater) {
+                            maxVal = arr[index];
+                            steps.push({
+                                line: 4,
+                                vars: { maximum: maxVal, maximum_indexe: maxIdx, index },
+                                arrays: [{
+                                    name: 'sokaság',
+                                    data: arr,
+                                    pointers: { [maxIdx]: ['régi max'], [index]: ['index'] },
+                                    states: { [index]: 'success' }
+                                }],
+                                explanation: `Frissítjük a maximum értékét: maximum := ${maxVal}.`
+                            });
+
+                            maxIdx = index;
+                            steps.push({
+                                line: 5,
+                                vars: { maximum: maxVal, maximum_indexe: maxIdx, index },
+                                arrays: [{
+                                    name: 'sokaság',
+                                    data: arr,
+                                    pointers: { [maxIdx]: ['maximum_indexe', 'index'] },
+                                    states: { [maxIdx]: 'success' }
+                                }],
+                                explanation: `Frissítjük a maximum indexét is: maximum_indexe := ${maxIdx}.`
+                            });
+                        }
+                    }
+
+                    steps.push({
+                        line: 7,
+                        vars: { maximum: maxVal, maximum_indexe: maxIdx },
+                        arrays: [{
+                            name: 'sokaság',
+                            data: arr,
+                            pointers: { [maxIdx]: ['maximum_indexe'] },
+                            states: { [maxIdx]: 'success' }
+                        }],
+                        output: `Legnagyobb elem: ${maxVal} (indexe: ${maxIdx})`,
+                        explanation: `A ciklus véget ért. A legnagyobb elem a(z) ${maxVal}, amely a(z) ${maxIdx}. indexen található.`
+                    });
+
+                    return steps;
+                }
+            },
+
+            // --- ÖSSZETETT TÍPUSALGORITMUSOK ---
+            {
+                id: 'masolas',
+                category: 'complex',
+                name: 'Másolás',
+                description: 'Egy sorozat minden egyes elemén végrehajtunk valamilyen átalakítást (függvényt), és az eredményeket egy új, ugyanakkora tömbbe tesszük.',
+                when: 'Amikor egy meglévő tömb minden elemét át akarjuk számolni úgy, hogy az eredeti adatok is megmaradjanak.',
+                example: 'Egy webáruház nettó áraiból kiszámoljuk a bruttó (+27% ÁFA) árakat egy új listába.',
+                inputType: 'single_transform',
+                quizzes: [
+                    {
+                        question: '1. Mekkora lesz az "ujsorozat" tömb elemszáma a Másolás algoritmus lefutása után?',
+                        options: [
+                            { text: 'Pontosan ugyanakkora, mint az eredeti "sorozat" tömb elemszáma.', correct: true },
+                            { text: 'Mindig kisebb, mint az eredeti tömb.', correct: false },
+                            { text: 'Mindig 1 elemű.', correct: false }
+                        ],
+                        explanation: 'Így van! Minden egyes elemből képezünk egy új elemet ugyanarra az indexre, így az elemszám változatlan marad.'
+                    },
+                    {
+                        question: '2. Megváltoznak-e az eredeti "sorozat" tömb elemei a Másolás során?',
+                        options: [
+                            { text: 'Nem, az eredeti tömb sértetlen marad, az átalakított értékek az "ujsorozat" tömbbe kerülnek.', correct: true },
+                            { text: 'Igen, az eredeti tömb elemei törlődnek.', correct: false },
+                            { text: 'Igen, az eredeti tömb elemei is megduplázódnak.', correct: false }
+                        ],
+                        explanation: 'Helyes! A Másolás lényege, hogy egy új tömbbe állítjuk elő a módosított értékeket.'
+                    },
+                    {
+                        question: '3. Miért használhatjuk ugyanazt az "index" változót mindkét tömbnél (ujsorozat[index] és sorozat[index])?',
+                        options: [
+                            { text: 'Mert minden elem pontosan ugyanarra a pozícióra kerül az új tömbben, mint ahol az eredetiben volt.', correct: true },
+                            { text: 'Mert a két tömb ugyanazon a memóriacímen van.', correct: false },
+                            { text: 'Mert csak páros indexű elemeket másolunk.', correct: false }
+                        ],
+                        explanation: 'Pontos! Nincs szűrés vagy kihagyás, így az indexek 1-az-1-ben megfelelnek egymásnak.'
+                    },
+                    {
+                        question: '4. Ha a bemeneti sorozat [3, 5, 2] és a változtatás a négyzetre emelés, mi lesz az "ujsorozat" tartalma?',
+                        options: [
+                            { text: '[9, 25, 4] ugyanebben a sorrendben.', correct: true },
+                            { text: '[4, 25, 9] fordított sorrendben.', correct: false },
+                            { text: '[6, 10, 4].', correct: false }
+                        ],
+                        explanation: 'Helyes! 3² = 9, 5² = 25, 2² = 4, és mindegyik a saját indexére kerül.'
+                    },
+                    {
+                        question: '5. Melyik tételre hasonlít leginkább a Másolás felépítése?',
+                        options: [
+                            { text: 'A Sorozatszámításra, mert mindkettő a sorozat minden egyes elemét végigjárja.', correct: true },
+                            { text: 'A Keresésre, mert az első találatnál megáll.', correct: false },
+                            { text: 'A Metszetre, mert két bemeneti tömböt hasonlít össze.', correct: false }
+                        ],
+                        explanation: 'Így van! A Másolás is végigmegy az összes elemen 0-tól elemszám-1-ig.'
+                    }
+                ],
+                pseudocode: [
+                    'Ciklus index := 0-tól (sorozat_elemszáma - 1)-ig',
+                    '    ujsorozat[index] := Változtatás(sorozat[index])',
+                    'Ciklus vége'
+                ],
+                generateSteps(state) {
+                    const arr = [...state.arrA];
+                    const n = arr.length;
+                    const tr = TRANSFORMS[state.transform];
+                    const newArr = new Array(n).fill(null);
+                    const steps = [];
+
+                    steps.push({
+                        line: 0,
+                        vars: { index: 0, sorozat_elemszáma: n },
+                        arrays: [
+                            { name: 'sorozat', data: arr, pointers: {}, states: {} },
+                            { name: 'ujsorozat', data: [...newArr], pointers: {}, states: {} }
+                        ],
+                        explanation: `Készen állunk a másolásra. Kiválasztott művelet: ${tr.label}.`
+                    });
+
+                    for (let index = 0; index < n; index++) {
+                        steps.push({
+                            line: 0,
+                            vars: { index, sorozat_elemszáma: n, [`sorozat[${index}]`]: arr[index] },
+                            arrays: [
+                                { name: 'sorozat', data: arr, pointers: { [index]: ['index'] }, states: { [index]: 'active' } },
+                                { name: 'ujsorozat', data: [...newArr], pointers: { [index]: ['index'] }, states: {} }
+                            ],
+                            explanation: `Vesszük a sorozat ${index}. indexű elemét: ${arr[index]}.`
+                        });
+
+                        const transformedVal = tr.fn(arr[index]);
+                        newArr[index] = transformedVal;
+
+                        steps.push({
+                            line: 1,
+                            vars: { index, sorozat_elemszáma: n, [`ujsorozat[${index}]`]: transformedVal },
+                            arrays: [
+                                { name: 'sorozat', data: arr, pointers: { [index]: ['index'] }, states: { [index]: 'muted' } },
+                                { name: 'ujsorozat', data: [...newArr], pointers: { [index]: ['index'] }, states: { [index]: 'success' } }
+                            ],
+                            explanation: `Kiszámoljuk az új értéket (${arr[index]} ${tr.desc} = ${transformedVal}), és betesszük az ujsorozat[${index}] helyre.`
+                        });
+                    }
+
+                    steps.push({
+                        line: 2,
+                        vars: { sorozat_elemszáma: n },
+                        arrays: [
+                            { name: 'sorozat', data: arr, pointers: {}, states: {} },
+                            { name: 'ujsorozat', data: [...newArr], pointers: {}, states: Object.fromEntries(newArr.map((_, i) => [i, 'success'])) }
+                        ],
+                        explanation: 'A ciklus véget ért, az ujsorozat minden eleme elkészült.'
+                    });
+
+                    return steps;
+                }
+            },
+            {
+                id: 'kivalogatas',
+                category: 'complex',
+                name: 'Kiválogatás',
+                description: 'Egy sorozatból kigyűjtjük egy új tömbbe az összes olyan elemet, amely megfelel egy adott feltételnek.',
+                when: 'Amikor egy nagy listából csak a bizonyos szempontnak megfelelő elemeket szeretnénk kimenteni.',
+                example: 'Egy osztály névsorából kigyűjtjük azoknak a nevét, akik 5-öst írtak a dolgozatra.',
+                inputType: 'single_cond',
+                quizzes: [
+                    {
+                        question: '1. Miért van szükség külön "sorszám" változóra a Kiválogatásnál az "index" mellett?',
+                        options: [
+                            { text: 'Mert a kiválogatott elemeknek folyamatosan, hézagok nélkül kell egymás mellé kerülniük az új tömbben.', correct: true },
+                            { text: 'Mert az "index" változót nem szabad kiolvasni.', correct: false },
+                            { text: 'Mert visszafelé töltjük fel az új tömböt.', correct: false }
+                        ],
+                        explanation: 'Pontos! Ha az "index"-et használnánk az új tömbben is, üres lyukak maradnának a kihagyott elemek helyén.'
+                    },
+                    {
+                        question: '2. Mit jelöl a "sorszám" változó értéke a ciklus befejezése után?',
+                        options: [
+                            { text: 'A kiválogatott elemek darabszámát (az új tömb elemszámát).', correct: true },
+                            { text: 'Az eredeti tömb utolsó elemének értékét.', correct: false },
+                            { text: 'A kihagyott elemek számát.', correct: false }
+                        ],
+                        explanation: 'Helyes! Mivel 0-ról indul és minden sikeres találat után 1-gyel nő, a végén pontosan a kiválogatott elemek darabszámát adja meg.'
+                    },
+                    {
+                        question: '3. Mekkora lehet legfeljebb a "kiválogatottak" tömb mérete, ha az eredeti sorozat N elemű?',
+                        options: [
+                            { text: 'Legfeljebb N (ha az eredeti tömb minden egyes eleme megfelel a feltételnek).', correct: true },
+                            { text: 'Mindig pontosan N / 2.', correct: false },
+                            { text: 'Mindig nagyobb, mint N.', correct: false }
+                        ],
+                        explanation: 'Így van! A legrosszabb (vagy legjobb) esetben minden elem teljesíti a feltételt, így legfeljebb N elemű lehet.'
+                    },
+                    {
+                        question: '4. Ha a sorozat egyetlen eleme sem felel meg a feltételnek, mi lesz a "sorszám" értéke a végén?',
+                        options: [
+                            { text: '0 (a kiválogatottak tömb pedig üres marad).', correct: true },
+                            { text: 'A sorozat elemszáma.', correct: false },
+                            { text: '-1.', correct: false }
+                        ],
+                        explanation: 'Pontos! Ha egyszer sem fut le az elágazás igaz ága, a sorszám a kezdeti 0 értéken marad.'
+                    },
+                    {
+                        question: '5. Mi történne, ha a "sorszám := sorszám + 1" sort kifelejtenénk a feltétel igaz ágából?',
+                        options: [
+                            { text: 'Minden újabb találat felülírná a kiválogatottak[0] elemet, és a végén csak az utolsó találat maradna meg.', correct: true },
+                            { text: 'A program nem fordulna le.', correct: false },
+                            { text: 'Az eredeti tömb elemei duplázódnának meg.', correct: false }
+                        ],
+                        explanation: 'Helyes! Sorszám léptetése nélkül mindig ugyanarra a 0. indexre írnánk.'
+                    }
+                ],
+                pseudocode: [
+                    'sorszám := 0',
+                    'Ciklus index := 0-tól (sorozat_elemszáma - 1)-ig',
+                    '    Ha adott tulajdonságú sorozat[index] akkor',
+                    '        kiválogatottak[sorszám] := sorozat[index]',
+                    '        sorszám := sorszám + 1',
+                    '    Elágazás vége',
+                    'Ciklus vége'
+                ],
+                generateSteps(state) {
+                    const arr = [...state.arrA];
+                    const n = arr.length;
+                    const cond = CONDITIONS[state.condition];
+                    const selected = [];
+                    const steps = [];
+
+                    steps.push({
+                        line: 0,
+                        vars: { sorszám: 0, index: '-' },
+                        arrays: [
+                            { name: 'sorozat', data: arr, pointers: {}, states: {} },
+                            { name: 'kiválogatottak', data: [], pointers: {}, states: {}, emptyText: 'Még üres (0 elem)' }
+                        ],
+                        explanation: 'A sorszám változó mutatja, hány elemet válogattunk már ki (és hova kerül a következő). Kezdetben 0.'
+                    });
+
+                    for (let index = 0; index < n; index++) {
+                        steps.push({
+                            line: 1,
+                            vars: { sorszám: selected.length, index },
+                            arrays: [
+                                { name: 'sorozat', data: arr, pointers: { [index]: ['index'] }, states: { [index]: 'active' } },
+                                { name: 'kiválogatottak', data: [...selected], pointers: {}, states: {}, emptyText: 'Még üres' }
+                            ],
+                            explanation: `Vizsgáljuk a sorozat[${index}] elemet, amelynek értéke: ${arr[index]}.`
+                        });
+
+                        const match = cond.test(arr[index]);
+                        steps.push({
+                            line: 2,
+                            vars: { sorszám: selected.length, index, [`sorozat[${index}]`]: arr[index] },
+                            arrays: [
+                                { name: 'sorozat', data: arr, pointers: { [index]: ['index'] }, states: { [index]: match ? 'success' : 'error' } },
+                                { name: 'kiválogatottak', data: [...selected], pointers: {}, states: {}, emptyText: 'Még üres' }
+                            ],
+                            explanation: `Teljesül, hogy ${arr[index]} ${cond.desc}? ${match ? 'IGAZ! Ezt betesszük a kiválogatottak közé.' : 'HAMIS, ezt kihagyjuk.'}`
+                        });
+
+                        if (match) {
+                            const pos = selected.length;
+                            selected.push(arr[index]);
+                            steps.push({
+                                line: 3,
+                                vars: { sorszám: pos, index },
+                                arrays: [
+                                    { name: 'sorozat', data: arr, pointers: { [index]: ['index'] }, states: { [index]: 'success' } },
+                                    { name: 'kiválogatottak', data: [...selected], pointers: { [pos]: ['sorszám'] }, states: { [pos]: 'success' } }
+                                ],
+                                explanation: `Bemásoljuk a ${arr[index]} értéket a kiválogatottak[${pos}] helyre.`
+                            });
+
+                            steps.push({
+                                line: 4,
+                                vars: { sorszám: selected.length, index },
+                                arrays: [
+                                    { name: 'sorozat', data: arr, pointers: { [index]: ['index'] }, states: { [index]: 'muted' } },
+                                    { name: 'kiválogatottak', data: [...selected], pointers: {}, states: { [pos]: 'success' } }
+                                ],
+                                explanation: `Növeljük a sorszám értékét 1-gyel (új sorszám: ${selected.length}), hogy a következő találat a következő üres helyre kerüljön.`
+                            });
+                        }
+                    }
+
+                    steps.push({
+                        line: 6,
+                        vars: { sorszám: selected.length },
+                        arrays: [
+                            { name: 'sorozat', data: arr, pointers: {}, states: {} },
+                            {
+                                name: 'kiválogatottak',
+                                data: [...selected],
+                                pointers: {},
+                                states: Object.fromEntries(selected.map((_, i) => [i, 'success'])),
+                                emptyText: 'Egyetlen elem sem felelt meg a feltételnek.'
+                            }
+                        ],
+                        output: `Kiválogatott elemek száma: ${selected.length} db`,
+                        explanation: `A ciklus véget ért. Összesen ${selected.length} darab ${cond.desc} elemet válogattunk ki.`
+                    });
+
+                    return steps;
+                }
+            },
+            {
+                id: 'min_rendezes',
+                category: 'complex',
+                name: 'Minimumkiválasztásos rendezés',
+                description: 'Növekvő sorrendbe rendezi a tömböt úgy, hogy minden lépésben megkeresi a még rendezetlen rész legkisebb elemét, és kicseréli az aktuális hellyel.',
+                when: 'Amikor egy sorozatot növekvő (vagy csökkenő) sorrendbe szeretnénk állítani.',
+                example: 'Kártyalapokat rendezünk a kezünkben: mindig megkeressük a legkisebb lapot és előre tesszük.',
+                inputType: 'single',
+                showBars: true,
+                quizzes: [
+                    {
+                        question: '1. Miért kell "seged" (segédváltozó) két tömbelem felcserélésekor?',
+                        options: [
+                            { text: 'Mert ha közvetlenül felülírnánk A[i]-t A[min]-nel, az A[i] eredeti értéke elveszne.', correct: true },
+                            { text: 'Mert a tömbök nem tárolhatnak negatív számokat.', correct: false },
+                            { text: 'Csak dísznek van ott, elhagyható.', correct: false }
+                        ],
+                        explanation: 'Helyes! A klasszikus háromlépéses csere (seged := a; a := b; b := seged) védi meg az egyik értéket a felülírástól.'
+                    },
+                    {
+                        question: '2. Miért csak N-2-ig fut a külső ciklus (i = 0-tól N-2-ig)?',
+                        options: [
+                            { text: 'Mert ha az első N-1 elem a helyére került, az utolsó (N-1-edik) elem már automatikusan a legnagyobb és a helyén van.', correct: true },
+                            { text: 'Mert az utolsó elemet nem szabad rendezni.', correct: false },
+                            { text: 'Mert a tömb 1-től indexelődik.', correct: false }
+                        ],
+                        explanation: 'Pontos! Ha N-1 elem a megfelelő helyen van, az egyetlen megmaradt elemnek már nincs mivel helyet cserélnie.'
+                    },
+                    {
+                        question: '3. Hogyan tehetnénk a rendezést CSÖKKENŐ sorrendűvé?',
+                        options: [
+                            { text: 'A belső ciklusban az "A[j] < A[min]" feltételt "A[j] > A[min]" feltételre cserélnénk.', correct: true },
+                            { text: 'A segédváltozót 0-ra állítanánk.', correct: false },
+                            { text: 'A külső ciklust 1-től indítanánk.', correct: false }
+                        ],
+                        explanation: 'Így van! Ha mindig a legnagyobb elemet keressük meg és tesszük előre, csökkenő sorrendet kapunk.'
+                    },
+                    {
+                        question: '4. Mit jelent a "min := i" sor minden külső cikluslépés elején?',
+                        options: [
+                            { text: 'A még rendezetlen résztömb legelső (i-edik) elemét választjuk kiindulási minimumnak.', correct: true },
+                            { text: 'A tömb legkisebb elemét 0-ra állítjuk.', correct: false },
+                            { text: 'Megszámoljuk, hány csere történt.', correct: false }
+                        ],
+                        explanation: 'Pontos! Az i előtti elemek már rendezettek, így a keresést az i. indextől indítjuk.'
+                    },
+                    {
+                        question: '5. Ha az aktuális legkisebb elem már az i. indexen van (min = i), mi történik a csere lépéseinél?',
+                        options: [
+                            { text: 'Önmagával cseréli ki a segédváltozó segítségével, a tömb tartalma érdemben nem változik.', correct: true },
+                            { text: 'Kilép a programból.', correct: false },
+                            { text: 'Törli az i. elemet.', correct: false }
+                        ],
+                        explanation: 'Helyes! A háromlépéses csere lefut, és ugyanaz az érték kerül vissza az i. helyre.'
+                    }
+                ],
+                pseudocode: [
+                    'Ciklus i=0-tól N-2-ig',
+                    '    min := i',
+                    '    Ciklus j=i+1-től N-1-ig',
+                    '        Ha A[j]<A[min] akkor',
+                    '            min := j',
+                    '        Elágazás vége',
+                    '    Ciklus vége',
+                    '    seged := A[i]',
+                    '    A[i] := A[min]',
+                    '    A[min] := seged',
+                    'Ciklus vége'
+                ],
+                generateSteps(state) {
+                    const A = [...state.arrA];
+                    const N = A.length;
+                    const steps = [];
+
+                    const sortedStates = (limit) => {
+                        const s = {};
+                        for (let k = 0; k < limit; k++) s[k] = 'success';
+                        return s;
+                    };
+
+                    steps.push({
+                        line: 0,
+                        vars: { N, i: 0, j: '-', min: '-', seged: '-' },
+                        arrays: [{ name: 'A', data: [...A], pointers: {}, states: {} }],
+                        explanation: `Indul a minimumkiválasztásos rendezés ${N} elemre. Az i ciklus 0-tól ${N - 2}-ig fut.`
+                    });
+
+                    for (let i = 0; i <= N - 2; i++) {
+                        let min = i;
+                        steps.push({
+                            line: 1,
+                            vars: { N, i, min, j: '-', seged: '-' },
+                            arrays: [{
+                                name: 'A',
+                                data: [...A],
+                                pointers: { [i]: ['i', 'min'] },
+                                states: { ...sortedStates(i), [i]: 'active' }
+                            }],
+                            explanation: `A ${i}. helyre keressük a legkisebb elemet. Kezdetben feltesszük, hogy maga A[${i}] (${A[i]}) a legkisebb: min := ${i}.`
+                        });
+
+                        for (let j = i + 1; j <= N - 1; j++) {
+                            const pointers = {};
+                            pointers[i] = ['i'];
+                            if (min === i) pointers[i].push('min');
+                            else pointers[min] = ['min'];
+                            pointers[j] = [...(pointers[j] || []), 'j'];
+
+                            steps.push({
+                                line: 3,
+                                vars: { N, i, min, j, [`A[j]`]: A[j], [`A[min]`]: A[min] },
+                                arrays: [{
+                                    name: 'A',
+                                    data: [...A],
+                                    pointers,
+                                    states: { ...sortedStates(i), [min]: 'warning', [j]: 'active' }
+                                }],
+                                explanation: `Összehasonlítjuk A[${j}] (${A[j]}) és az eddigi legkisebb A[${min}] (${A[min]}) értékét.`
+                            });
+
+                            if (A[j] < A[min]) {
+                                min = j;
+                                const p2 = { [i]: ['i'], [min]: ['min', 'j'] };
+                                steps.push({
+                                    line: 4,
+                                    vars: { N, i, min, j },
+                                    arrays: [{
+                                        name: 'A',
+                                        data: [...A],
+                                        pointers: p2,
+                                        states: { ...sortedStates(i), [min]: 'warning' }
+                                    }],
+                                    explanation: `Mivel ${A[j]} kisebb, új minimumot találtunk! Frissítjük: min := ${j}.`
+                                });
+                            }
+                        }
+
+                        // Csere lépései
+                        const seged = A[i];
+                        steps.push({
+                            line: 7,
+                            vars: { N, i, min, seged },
+                            arrays: [{
+                                name: 'A',
+                                data: [...A],
+                                pointers: i === min ? { [i]: ['i', 'min'] } : { [i]: ['i'], [min]: ['min'] },
+                                states: { ...sortedStates(i), [i]: 'error', [min]: 'warning' }
+                            }],
+                            explanation: `Megtaláltuk a legkisebb elemet a(z) ${min}. helyen (${A[min]}). Elmentjük A[${i}]-t a seged változóba: seged := ${seged}.`
+                        });
+
+                        A[i] = A[min];
+                        A[min] = seged;
+
+                        steps.push({
+                            line: 9,
+                            vars: { N, i, min, seged },
+                            arrays: [{
+                                name: 'A',
+                                data: [...A],
+                                pointers: i === min ? { [i]: ['i', 'min'] } : { [i]: ['i'], [min]: ['min'] },
+                                states: { ...sortedStates(i + 1) }
+                            }],
+                            explanation: `Megcseréltük A[${i}] és A[${min}] elemeit! A(z) ${i}. pozícióra véglegesen a(z) ${A[i]} került.`
+                        });
+                    }
+
+                    steps.push({
+                        line: 10,
+                        vars: { N },
+                        arrays: [{
+                            name: 'A',
+                            data: [...A],
+                            pointers: {},
+                            states: sortedStates(N)
+                        }],
+                        explanation: 'A rendezés befejeződött! Minden elem növekvő sorrendben áll.'
+                    });
+
+                    return steps;
+                }
+            },
+            {
+                id: 'buborek_rendezes',
+                category: 'complex',
+                name: 'Buborékos rendezés',
+                description: 'Szomszédos elemeket hasonlít össze, és ha rossz sorrendben vannak, megcseréli őket. Így a legnagyobb elemek „buborékként” felszállnak a tömb végére.',
+                when: 'Egyszerűen megérthető rendezési algoritmus kisebb tömbökhöz.',
+                example: 'Testnevelés órán a diákok csak a mellettük állóval cserélhetnek helyet, amíg magasság szerint sorba nem állnak.',
+                inputType: 'single',
+                showBars: true,
+                quizzes: [
+                    {
+                        question: '1. Hová kerül a tömb legnagyobb eleme a legelső külső ciklus (i = N-1) lefutása után?',
+                        options: [
+                            { text: 'A tömb legutolsó (N-1-edik) helyére.', correct: true },
+                            { text: 'A tömb legelső (0-adik) helyére.', correct: false },
+                            { text: 'A tömb közepére.', correct: false }
+                        ],
+                        explanation: 'Így van! A szomszédos cserék végigviszik a legnagyobb elemet egészen a tömb végéig.'
+                    },
+                    {
+                        question: '2. Miért csökken a belső ciklus felső határa (j = 0-tól i-1-ig) minden körben?',
+                        options: [
+                            { text: 'Mert a tömb végén már ott vannak a végleges helyükre került nagy elemek, így azokat felesleges újra vizsgálni.', correct: true },
+                            { text: 'Mert minden körben törlünk egy elemet a tömbből.', correct: false },
+                            { text: 'Hogy ne hasonlítsuk össze az első két elemet.', correct: false }
+                        ],
+                        explanation: 'Pontos! Minden külső lépés után eggyel több elem rögzül a tömb végén.'
+                    },
+                    {
+                        question: '3. Melyik elemeket hasonlítja össze a Buborékos rendezés egy lépésben?',
+                        options: [
+                            { text: 'Mindig két közvetlenül szomszédos elemet: A[j]-t és A[j+1]-et.', correct: true },
+                            { text: 'Az első és az utolsó elemet.', correct: false },
+                            { text: 'A[i]-t és A[min]-t.', correct: false }
+                        ],
+                        explanation: 'Helyes! A buborékos rendezés kizárólag szomszédos elemek cseréjével dolgozik.'
+                    },
+                    {
+                        question: '4. Mit jelent a "-1-esével" lépésköz a külső ciklusnál (i = N-1-től 1-ig -1-esével)?',
+                        options: [
+                            { text: 'Hogy az i ciklusváltozó értéke minden külső kör után 1-gyel csökken.', correct: true },
+                            { text: 'Hogy a tömb elemeit -1-gyel csökkentjük.', correct: false },
+                            { text: 'Hogy csak negatív számokat rendezünk.', correct: false }
+                        ],
+                        explanation: 'Pontos! Vissafelé haladva szűkül a még rendezetlen elemekből álló rész.'
+                    },
+                    {
+                        question: '5. Ha a bemeneti tömb már eleve növekvő sorrendben van, mikor teljesül az "A[j] > A[j+1]" feltétel?',
+                        options: [
+                            { text: 'Soha, így egyetlen csere sem történik a futás során.', correct: true },
+                            { text: 'Minden egyes lépésben.', correct: false },
+                            { text: 'Csak az utolsó párnál.', correct: false }
+                        ],
+                        explanation: 'Így van! Rendezett tömbnél minden szomszédos párnál A[j] ≤ A[j+1], ezért nincs csere.'
+                    }
+                ],
+                pseudocode: [
+                    'Ciklus i=N-1-től 1-ig -1-esével',
+                    '    Ciklus j=0-tól i-1-ig',
+                    '        Ha A[j]>A[j+1] akkor',
+                    '            seged := A[j]',
+                    '            A[j] := A[j+1]',
+                    '            A[j+1] := seged',
+                    '        Elágazás vége',
+                    '    Ciklus vége',
+                    'Ciklus vége'
+                ],
+                generateSteps(state) {
+                    const A = [...state.arrA];
+                    const N = A.length;
+                    const steps = [];
+
+                    const tailSorted = (fromIdx) => {
+                        const s = {};
+                        for (let k = fromIdx; k < N; k++) s[k] = 'success';
+                        return s;
+                    };
+
+                    steps.push({
+                        line: 0,
+                        vars: { N, i: N - 1, j: '-', seged: '-' },
+                        arrays: [{ name: 'A', data: [...A], pointers: {}, states: {} }],
+                        explanation: `Indul a buborékos rendezés. A külső ciklus (i) hátulról előre halad, jelölve, meddig tart a még rendezetlen rész.`
+                    });
+
+                    for (let i = N - 1; i >= 1; i--) {
+                        for (let j = 0; j <= i - 1; j++) {
+                            const needSwap = A[j] > A[j + 1];
+                            steps.push({
+                                line: 2,
+                                vars: { N, i, j, [`A[j]`]: A[j], [`A[j+1]`]: A[j + 1] },
+                                arrays: [{
+                                    name: 'A',
+                                    data: [...A],
+                                    pointers: { [j]: ['j'], [j + 1]: ['j+1'], ...(i !== j && i !== j + 1 ? { [i]: ['i'] } : {}) },
+                                    states: { ...tailSorted(i + 1), [j]: 'active', [j + 1]: 'active' }
+                                }],
+                                explanation: `Összehasonlítjuk a két szomszédot: A[${j}] (${A[j]}) > A[${j + 1}] (${A[j + 1]})? ${needSwap ? 'IGAZ -> meg kell cserélni őket!' : 'HAMIS -> jó sorrendben vannak.'}`
+                            });
+
+                            if (needSwap) {
+                                const seged = A[j];
+                                A[j] = A[j + 1];
+                                A[j + 1] = seged;
+
+                                steps.push({
+                                    line: 5,
+                                    vars: { N, i, j, seged },
+                                    arrays: [{
+                                        name: 'A',
+                                        data: [...A],
+                                        pointers: { [j]: ['j'], [j + 1]: ['j+1'] },
+                                        states: { ...tailSorted(i + 1), [j]: 'error', [j + 1]: 'error' }
+                                    }],
+                                    explanation: `Megcseréltük őket (seged = ${seged} segítségével), így a nagyobb elem (${A[j + 1]}) eggyel hátrébb lépett.`
+                                });
+                            }
+                        }
+
+                        steps.push({
+                            line: 7,
+                            vars: { N, i },
+                            arrays: [{
+                                name: 'A',
+                                data: [...A],
+                                pointers: { [i]: ['i (kész)'] },
+                                states: tailSorted(i)
+                            }],
+                            explanation: `A belső ciklus véget ért: a(z) ${i}. helyre felúszott a résztömb legnagyobb eleme (${A[i]}).`
+                        });
+                    }
+
+                    steps.push({
+                        line: 8,
+                        vars: { N },
+                        arrays: [{
+                            name: 'A',
+                            data: [...A],
+                            pointers: {},
+                            states: tailSorted(0)
+                        }],
+                        explanation: 'Minden elem a helyére került, a tömb rendezett!'
+                    });
+
+                    return steps;
+                }
+            },
+            {
+                id: 'szetvalogatas',
+                category: 'complex',
+                name: 'Szétválogatás',
+                description: 'Egy sorozat elemeit egy feltétel alapján két külön tömbbe válogatja szét: az egyikbe a feltételnek megfelelők, a másikba a többi kerül.',
+                when: 'Amikor egy vegyes listát két csoportra akarunk osztani anélkül, hogy bármelyik elem elveszne.',
+                example: 'A dolgozatokat két kupacba tesszük: sikeres (2-es vagy jobb) és sikertelen (1-es) dolgozatok.',
+                inputType: 'single_cond',
+                quizzes: [
+                    {
+                        question: '1. Mennyi lesz a "dbE + dbM" összege a Szétválogatás algoritmus végén?',
+                        options: [
+                            { text: 'Pontosan megegyezik az eredeti sorozat elemszámával.', correct: true },
+                            { text: 'Mindig 0 lesz.', correct: false },
+                            { text: 'Az eredeti sorozat elemszámának a duplája.', correct: false }
+                        ],
+                        explanation: 'Pontos! Minden elem vagy az "egyik", vagy a "masik" tömbbe kerül, így a két új tömb elemszámának összege kiadja az eredeti elemszámot.'
+                    },
+                    {
+                        question: '2. Miért van szükség KÉT külön darabszámlálóra (dbE és dbM)?',
+                        options: [
+                            { text: 'Mert a két céltömb ("egyik" és "masik") eltérő ütemben telik meg, így külön kell nyilvántartani a következő szabad helyüket.', correct: true },
+                            { text: 'Mert az egyik tömböt elölről, a másikat hátulról töltjük.', correct: false },
+                            { text: 'Csak az egyikre lenne szükség, a másik felesleges.', correct: false }
+                        ],
+                        explanation: 'Helyes! Így mindkét eredménytömb folytonos, hézagmentes lesz.'
+                    },
+                    {
+                        question: '3. Mi a legfőbb különbség a Kiválogatás és a Szétválogatás között?',
+                        options: [
+                            { text: 'A Kiválogatás csak a feltételnek megfelelő elemeket gyűjti ki, míg a Szétválogatás a nem megfelelőket is elmenti egy másik tömbbe.', correct: true },
+                            { text: 'A Szétválogatás rendezi is a számokat.', correct: false },
+                            { text: 'Nincs köztük különbség.', correct: false }
+                        ],
+                        explanation: 'Így van! A Szétválogatásnál semmi nem vész el: ami nem megy az "egyik" tömbbe, az a "masik" tömbbe kerül.'
+                    },
+                    {
+                        question: '4. Ha az "egyik" tömbbe 4 elem került és a "masik" tömbbe 3 elem, mekkora volt az eredeti sorozat?',
+                        options: [
+                            { text: '7 elemű (4 + 3 = 7).', correct: true },
+                            { text: '4 elemű.', correct: false },
+                            { text: '12 elemű.', correct: false }
+                        ],
+                        explanation: 'Helyes! A szétválogatás particionálja a sorozatot, így az elemszámok összege megegyezik az eredetivel.'
+                    },
+                    {
+                        question: '5. Mi történik, ha a sorozat minden eleme hamisnak bizonyul a vizsgált tulajdonságra?',
+                        options: [
+                            { text: 'Az "egyik" tömb üres marad (dbE = 0), és minden elem a "masik" tömbbe kerül (dbM = elemszám).', correct: true },
+                            { text: 'A "masik" tömb marad üres.', correct: false },
+                            { text: 'Egyik tömbbe sem kerül elem.', correct: false }
+                        ],
+                        explanation: 'Pontos! A "Különben" ág minden elemre lefut, így mindegyik a "masik" tömböt tölti fel.'
+                    }
+                ],
+                pseudocode: [
+                    'dbE := 0',
+                    'dbM := 0',
+                    'Ciklus index := 0-tól (sorozat_elemszáma - 1)-ig',
+                    '    Ha adott tulajdonságú sorozat[index] akkor',
+                    '        egyik[dbE] := sorozat[index]',
+                    '        dbE := dbE + 1',
+                    '    Különben',
+                    '        masik[dbM] := sorozat[index]',
+                    '        dbM := dbM + 1',
+                    '    Elágazás vége',
+                    'Ciklus vége'
+                ],
+                generateSteps(state) {
+                    const arr = [...state.arrA];
+                    const n = arr.length;
+                    const cond = CONDITIONS[state.condition];
+                    const egyik = [];
+                    const masik = [];
+                    const steps = [];
+
+                    steps.push({
+                        line: 1,
+                        vars: { dbE: 0, dbM: 0, index: '-' },
+                        arrays: [
+                            { name: 'sorozat', data: arr, pointers: {}, states: {} },
+                            { name: 'egyik (Igaz)', data: [], pointers: {}, states: {}, emptyText: 'Üres (dbE = 0)' },
+                            { name: 'masik (Hamis)', data: [], pointers: {}, states: {}, emptyText: 'Üres (dbM = 0)' }
+                        ],
+                        explanation: 'Nullázzuk mindkét céltömb darabszámlálóját: dbE := 0 és dbM := 0.'
+                    });
+
+                    for (let index = 0; index < n; index++) {
+                        const val = arr[index];
+                        const isMatch = cond.test(val);
+
+                        steps.push({
+                            line: 3,
+                            vars: { dbE: egyik.length, dbM: masik.length, index, [`sorozat[${index}]`]: val },
+                            arrays: [
+                                { name: 'sorozat', data: arr, pointers: { [index]: ['index'] }, states: { [index]: 'active' } },
+                                { name: 'egyik (Igaz)', data: [...egyik], pointers: {}, states: {}, emptyText: 'Üres' },
+                                { name: 'masik (Hamis)', data: [...masik], pointers: {}, states: {}, emptyText: 'Üres' }
+                            ],
+                            explanation: `Vizsgáljuk sorozat[${index}] (${val}) elemet: teljesül, hogy ${cond.desc}? ${isMatch ? 'IGAZ -> az "egyik" tömbbe megy!' : 'HAMIS -> a "masik" tömbbe megy!'}`
+                        });
+
+                        if (isMatch) {
+                            const pos = egyik.length;
+                            egyik.push(val);
+                            steps.push({
+                                line: 5,
+                                vars: { dbE: egyik.length, dbM: masik.length, index },
+                                arrays: [
+                                    { name: 'sorozat', data: arr, pointers: { [index]: ['index'] }, states: { [index]: 'success' } },
+                                    { name: 'egyik (Igaz)', data: [...egyik], pointers: { [pos]: ['dbE'] }, states: { [pos]: 'success' }, emptyText: 'Üres' },
+                                    { name: 'masik (Hamis)', data: [...masik], pointers: {}, states: {}, emptyText: 'Üres' }
+                                ],
+                                explanation: `Betettük ${val}-t az egyik[${pos}] helyre, és növeltük dbE értékét (dbE = ${egyik.length}).`
+                            });
+                        } else {
+                            const pos = masik.length;
+                            masik.push(val);
+                            steps.push({
+                                line: 8,
+                                vars: { dbE: egyik.length, dbM: masik.length, index },
+                                arrays: [
+                                    { name: 'sorozat', data: arr, pointers: { [index]: ['index'] }, states: { [index]: 'warning' } },
+                                    { name: 'egyik (Igaz)', data: [...egyik], pointers: {}, states: {}, emptyText: 'Üres' },
+                                    { name: 'masik (Hamis)', data: [...masik], pointers: { [pos]: ['dbM'] }, states: { [pos]: 'warning' }, emptyText: 'Üres' }
+                                ],
+                                explanation: `Betettük ${val}-t a masik[${pos}] helyre, és növeltük dbM értékét (dbM = ${masik.length}).`
+                            });
+                        }
+                    }
+
+                    steps.push({
+                        line: 10,
+                        vars: { dbE: egyik.length, dbM: masik.length },
+                        arrays: [
+                            { name: 'sorozat', data: arr, pointers: {}, states: {} },
+                            { name: 'egyik (Igaz)', data: [...egyik], pointers: {}, states: Object.fromEntries(egyik.map((_, i) => [i, 'success'])), emptyText: 'Üres' },
+                            { name: 'masik (Hamis)', data: [...masik], pointers: {}, states: Object.fromEntries(masik.map((_, i) => [i, 'warning'])), emptyText: 'Üres' }
+                        ],
+                        output: `Szétválogatás kész: ${egyik.length} igaz, ${masik.length} hamis elem.`,
+                        explanation: 'A szétválogatás véget ért! Minden elem bekerült a megfelelő tömbbe.'
+                    });
+
+                    return steps;
+                }
+            },
+            {
+                id: 'metszet',
+                category: 'complex',
+                name: 'Metszet',
+                description: 'Két sorozat közös elemeit gyűjti ki egy harmadik tömbbe. Az első tömb minden elemére megnézi, hogy megtalálható-e a második tömbben.',
+                when: 'Amikor két halmaz (ismétlődésmentes sorozat) közös elemeire vagyunk kíváncsiak.',
+                example: 'Megnézzük, kik azok a diákok, akik a matek szakkörre ÉS a fizika szakkörre is járnak.',
+                inputType: 'double',
+                quizzes: [
+                    {
+                        question: '1. Melyik egyszerű programozási tételt használja fel a Metszet belső ciklusa?',
+                        options: [
+                            { text: 'Az Eldöntés tételét (megnézi, benne van-e az aktuális elem a másik tömbben).', correct: true },
+                            { text: 'A Sorozatszámítás tételét.', correct: false },
+                            { text: 'A Maximumkiválasztás tételét.', correct: false }
+                        ],
+                        explanation: 'Nagyszerű! Az összetett algoritmusok az egyszerű tételekre épülnek: itt minden elemre lefuttatunk egy Eldöntést a másik tömbben.'
+                    },
+                    {
+                        question: '2. Mit jelent a belső ciklus után, ha a "j < másik_sorozat_elemszáma" feltétel IGAZ?',
+                        options: [
+                            { text: 'Azt, hogy az elem megtalálható a második tömbben is, tehát közös elem (bekerül a metszetbe).', correct: true },
+                            { text: 'Azt, hogy az elem nincs benne a második tömbben.', correct: false },
+                            { text: 'Azt, hogy a második tömb üres.', correct: false }
+                        ],
+                        explanation: 'Pontos! Mivel j még a tömb vége előtt megállt, biztosan egyezést talált (egyik_sorozat[index] = másik_sorozat[j]).'
+                    },
+                    {
+                        question: '3. Milyen előfeltételt tételezünk fel a bemeneti tömbökről a klasszikus Metszet algoritmusnál?',
+                        options: [
+                            { text: 'Hogy halmazszerűek, azaz egy tömbön belül nem szerepel ugyanaz az elem többször.', correct: true },
+                            { text: 'Hogy mindkét tömb rendezett.', correct: false },
+                            { text: 'Hogy a két tömb elemszáma egyenlő.', correct: false }
+                        ],
+                        explanation: 'Helyes! Ha az első tömbben duplikáció lenne, a metszetbe is kétszer kerülne be ugyanaz az elem.'
+                    },
+                    {
+                        question: '4. Mit jelent, ha a belső ciklus után a "j < másik_sorozat_elemszáma" feltétel HAMIS?',
+                        options: [
+                            { text: 'Hogy az egyik_sorozat[index] elem nem található meg a másik_sorozatban, így nem kerül a metszetbe.', correct: true },
+                            { text: 'Hogy az elem mindenhol megtalálható.', correct: false },
+                            { text: 'Hogy a metszet tömb megtelt.', correct: false }
+                        ],
+                        explanation: 'Így van! Ha j elérte a második tömb hosszát, nem volt egyezés.'
+                    },
+                    {
+                        question: '5. Milyen lesz a "metszet" tömb, ha a két bemeneti sorozatnak egyetlen közös eleme sincs?',
+                        options: [
+                            { text: 'Üres (0 elemű, sorszám = 0 marad).', correct: true },
+                            { text: 'Tartalmazza az első tömb összes elemét.', correct: false },
+                            { text: 'Tartalmazza mindkét tömb összes elemét.', correct: false }
+                        ],
+                        explanation: 'Pontos! Közös elem hiányában soha nem teljesül a "j < másik_sorozat_elemszáma" feltétel a ciklus után.'
+                    }
+                ],
+                pseudocode: [
+                    'sorszám := 0',
+                    'Ciklus index := 0-tól (egyik_sorozat_elemszáma - 1)-ig',
+                    '    j := 0',
+                    '    Ciklus amíg j < másik_sorozat_elemszáma ÉS',
+                    '                egyik_sorozat[index] ≠ másik_sorozat[j]',
+                    '        j := j+1',
+                    '    Ciklus vége',
+                    '    Ha j < másik_sorozat_elemszáma akkor',
+                    '        metszet[sorszám] := egyik_sorozat[index]',
+                    '        sorszám := sorszám + 1',
+                    '    Elágazás vége',
+                    'Ciklus vége'
+                ],
+                generateSteps(state) {
+                    const A = [...state.arrA];
+                    const B = [...state.arrB];
+                    const metszet = [];
+                    const steps = [];
+
+                    steps.push({
+                        line: 0,
+                        vars: { sorszám: 0, index: '-', j: '-' },
+                        arrays: [
+                            { name: 'egyik_sorozat', data: A, pointers: {}, states: {} },
+                            { name: 'másik_sorozat', data: B, pointers: {}, states: {} },
+                            { name: 'metszet', data: [], pointers: {}, states: {}, emptyText: 'Még üres' }
+                        ],
+                        explanation: 'Kezdetben a metszet tömb üres, sorszám := 0.'
+                    });
+
+                    for (let index = 0; index < A.length; index++) {
+                        let j = 0;
+                        steps.push({
+                            line: 2,
+                            vars: { sorszám: metszet.length, index, j: 0 },
+                            arrays: [
+                                { name: 'egyik_sorozat', data: A, pointers: { [index]: ['index'] }, states: { [index]: 'active' } },
+                                { name: 'másik_sorozat', data: B, pointers: B.length > 0 ? { 0: ['j'] } : {}, states: {} },
+                                { name: 'metszet', data: [...metszet], pointers: {}, states: {}, emptyText: 'Még üres' }
+                            ],
+                            explanation: `Vesszük egyik_sorozat[${index}] elemét (${A[index]}), és keressük a másik_sorozatban (j := 0).`
+                        });
+
+                        while (j < B.length && A[index] !== B[j]) {
+                            steps.push({
+                                line: 3,
+                                vars: { sorszám: metszet.length, index, j },
+                                arrays: [
+                                    { name: 'egyik_sorozat', data: A, pointers: { [index]: ['index'] }, states: { [index]: 'active' } },
+                                    { name: 'másik_sorozat', data: B, pointers: { [j]: ['j'] }, states: { [j]: 'error' } },
+                                    { name: 'metszet', data: [...metszet], pointers: {}, states: {}, emptyText: 'Még üres' }
+                                ],
+                                explanation: `${A[index]} ≠ ${B[j]}, ezért lépünk a másik_sorozat következő elemére (j := ${j + 1}).`
+                            });
+                            j++;
+                        }
+
+                        const found = j < B.length;
+                        steps.push({
+                            line: 7,
+                            vars: { sorszám: metszet.length, index, j },
+                            arrays: [
+                                { name: 'egyik_sorozat', data: A, pointers: { [index]: ['index'] }, states: { [index]: found ? 'success' : 'muted' } },
+                                { name: 'másik_sorozat', data: B, pointers: found ? { [j]: ['j'] } : {}, states: found ? { [j]: 'success' } : {} },
+                                { name: 'metszet', data: [...metszet], pointers: {}, states: {}, emptyText: 'Még üres' }
+                            ],
+                            explanation: found
+                                ? `Megtaláltuk! A(z) ${A[index]} szerepel a másik_sorozat[${j}] helyen is (j < ${B.length} igaz).`
+                                : `Végigértünk a másik_sorozaton (j = ${j}), nem találtuk meg a(z) ${A[index]} elemet.`
+                        });
+
+                        if (found) {
+                            const pos = metszet.length;
+                            metszet.push(A[index]);
+                            steps.push({
+                                line: 9,
+                                vars: { sorszám: metszet.length, index, j },
+                                arrays: [
+                                    { name: 'egyik_sorozat', data: A, pointers: { [index]: ['index'] }, states: { [index]: 'success' } },
+                                    { name: 'másik_sorozat', data: B, pointers: { [j]: ['j'] }, states: { [j]: 'success' } },
+                                    { name: 'metszet', data: [...metszet], pointers: { [pos]: ['sorszám'] }, states: { [pos]: 'success' }, emptyText: 'Még üres' }
+                                ],
+                                explanation: `Betettük ${A[index]}-t a metszet[${pos}] helyre, és növeltük a sorszámot (${metszet.length}).`
+                            });
+                        }
+                    }
+
+                    steps.push({
+                        line: 11,
+                        vars: { sorszám: metszet.length },
+                        arrays: [
+                            { name: 'egyik_sorozat', data: A, pointers: {}, states: {} },
+                            { name: 'másik_sorozat', data: B, pointers: {}, states: {} },
+                            {
+                                name: 'metszet',
+                                data: [...metszet],
+                                pointers: {},
+                                states: Object.fromEntries(metszet.map((_, i) => [i, 'success'])),
+                                emptyText: 'Nincs közös elem (üres metszet)'
+                            }
+                        ],
+                        output: `Metszet elemeinek száma: ${metszet.length} db`,
+                        explanation: 'A metszetképzés befejeződött!'
+                    });
+
+                    return steps;
+                }
+            },
+            {
+                id: 'unio',
+                category: 'complex',
+                name: 'Unió',
+                description: 'Két halmaz (ismétlődésmentes sorozat) egyesítése: átmásolja az A sorozat összes elemét, majd a B sorozatból csak azokat fűzi hozzá, amelyek még nem szerepeltek A-ban.',
+                when: 'Amikor két lista elemeit úgy akarjuk egyesíteni, hogy a közös elemek csak egyszer szerepeljenek.',
+                example: 'Összefésüljük a két osztály kirándulásra jelentkezőinek névsorát úgy, hogy senki ne szerepeljen duplán.',
+                specialNote: 'Megjegyzés a pszeudokódhoz: a 0-s indexelés miatt először az unió[sorszám] := B[index] értékadás történik meg, és utána növeljük a sorszámot (sorszám := sorszám + 1), hogy ne maradjon ki üres hely az A és B elemei között.',
+                inputType: 'double',
+                quizzes: [
+                    {
+                        question: '1. Mikor adjuk hozzá a B[index] elemet az "unió" tömbhöz?',
+                        options: [
+                            { text: 'Ha j = A_elemszáma, vagyis B[index] egyetlen elemmel sem egyezett meg A-ban.', correct: true },
+                            { text: 'Ha j = 0, vagyis rögtön az első elemmel megegyezett.', correct: false },
+                            { text: 'Minden esetben hozzáadjuk ellenőrzés nélkül.', correct: false }
+                        ],
+                        explanation: 'Helyes! Ha a belső keresés végigfutott az egész A tömbön (j elérte A_elemszámát), az bizonyítja, hogy az elem még nincs benne az unióban.'
+                    },
+                    {
+                        question: '2. Miért állítjuk be kezdésként az "unió := A" és "sorszám := A_elemszáma" értékeket?',
+                        options: [
+                            { text: 'Mert az A halmaz minden eleme biztosan része az uniónak, így csak a B elemeit kell utána fűzni.', correct: true },
+                            { text: 'Mert az A tömb mindig nagyobb, mint a B tömb.', correct: false },
+                            { text: 'Mert a B tömb elemeit törölni fogjuk.', correct: false }
+                        ],
+                        explanation: 'Pontos! Ezzel megspóroljuk az A tömb elemeinek egyenkénti ellenőrzését.'
+                    },
+                    {
+                        question: '3. Mekkora lesz az "unió" tömb elemszáma, ha A és B teljesen diszjunkt (nincs egyetlen közös elemük sem)?',
+                        options: [
+                            { text: 'A_elemszáma + B_elemszáma (minden elem bekerül mindkét tömbből).', correct: true },
+                            { text: '0 lesz.', correct: false },
+                            { text: 'Csak A_elemszáma marad.', correct: false }
+                        ],
+                        explanation: 'Így van! Ha nincs átfedés a két halmaz között, akkor B minden egyes eleme új lesz, így mindegyik hozzáfűződik A után.'
+                    },
+                    {
+                        question: '4. Ha egy B[index] elem már szerepel az A tömbben is, mi történik az Unió algoritmusban?',
+                        options: [
+                            { text: 'A belső ciklus megáll egyezésnél (j < A_elemszáma), így az elágazás hamis lesz, és nem fűzzük hozzá újra.', correct: true },
+                            { text: 'Hozzáfűzzük az unióhoz, hogy duplán is benne legyen.', correct: false },
+                            { text: 'Töröljük az A tömbből.', correct: false }
+                        ],
+                        explanation: 'Helyes! Az unió halmazművelet, ezért minden elem csak egyszer szerepelhet benne.'
+                    },
+                    {
+                        question: '5. Mekkora lesz az "unió" elemszáma, ha B összes eleme már benne volt A-ban?',
+                        options: [
+                            { text: 'Pontosan annyi, mint az A tömb elemszáma (sorszám nem nő tovább).', correct: true },
+                            { text: '0 lesz.', correct: false },
+                            { text: 'A_elemszáma + B_elemszáma.', correct: false }
+                        ],
+                        explanation: 'Pontos! Ha B-ben nincs új elem, az unió megegyezik az A tömbbel.'
+                    }
+                ],
+                pseudocode: [
+                    'unió := A',
+                    'sorszám := A_elemszáma',
+                    'Ciklus index := 0-tól (B_elemszáma - 1)-ig',
+                    '    j := 0',
+                    '    Ciklus amíg j < A_elemszáma ÉS A[j] ≠ B[index]',
+                    '        j := j+1',
+                    '    Ciklus vége',
+                    '    Ha j = A_elemszáma akkor',
+                    '        unió[sorszám] := B[index]',
+                    '        sorszám := sorszám + 1',
+                    '    Elágazás vége',
+                    'Ciklus vége'
+                ],
+                generateSteps(state) {
+                    const A = [...state.arrA];
+                    const B = [...state.arrB];
+                    const union = [...A];
+                    let sorszam = A.length;
+                    const steps = [];
+
+                    steps.push({
+                        line: 1,
+                        vars: { sorszám: sorszam, A_elemszáma: A.length, B_elemszáma: B.length, index: '-', j: '-' },
+                        arrays: [
+                            { name: 'A', data: A, pointers: {}, states: {} },
+                            { name: 'B', data: B, pointers: {}, states: {} },
+                            { name: 'unió', data: [...union], pointers: {}, states: Object.fromEntries(A.map((_, i) => [i, 'muted'])) }
+                        ],
+                        explanation: `Kezdésként átmásoljuk az A tömb összes elemét az unió tömbbe, így az unió elemszáma (sorszám) már ${sorszam}.`
+                    });
+
+                    for (let index = 0; index < B.length; index++) {
+                        let j = 0;
+                        steps.push({
+                            line: 3,
+                            vars: { sorszám: sorszam, index, j: 0 },
+                            arrays: [
+                                { name: 'A', data: A, pointers: A.length > 0 ? { 0: ['j'] } : {}, states: {} },
+                                { name: 'B', data: B, pointers: { [index]: ['index'] }, states: { [index]: 'active' } },
+                                { name: 'unió', data: [...union], pointers: {}, states: {} }
+                            ],
+                            explanation: `Megnézzük B[${index}] elemét (${B[index]}), hogy szerepel-e már az A tömbben.`
+                        });
+
+                        while (j < A.length && A[j] !== B[index]) {
+                            steps.push({
+                                line: 4,
+                                vars: { sorszám: sorszam, index, j },
+                                arrays: [
+                                    { name: 'A', data: A, pointers: { [j]: ['j'] }, states: { [j]: 'active' } },
+                                    { name: 'B', data: B, pointers: { [index]: ['index'] }, states: { [index]: 'active' } },
+                                    { name: 'unió', data: [...union], pointers: {}, states: {} }
+                                ],
+                                explanation: `A[${j}] (${A[j]}) ≠ B[${index}] (${B[index]}), lépünk tovább A-ban (j := ${j + 1}).`
+                            });
+                            j++;
+                        }
+
+                        const notInA = j === A.length;
+                        steps.push({
+                            line: 7,
+                            vars: { sorszám: sorszam, index, j, A_elemszáma: A.length },
+                            arrays: [
+                                { name: 'A', data: A, pointers: notInA ? {} : { [j]: ['j'] }, states: notInA ? {} : { [j]: 'error' } },
+                                { name: 'B', data: B, pointers: { [index]: ['index'] }, states: { [index]: notInA ? 'success' : 'muted' } },
+                                { name: 'unió', data: [...union], pointers: {}, states: {} }
+                            ],
+                            explanation: notInA
+                                ? `Végigértünk A-n (j = ${j} = A_elemszáma), tehát ${B[index]} MÉG NINCS benne! Hozzáadjuk az unióhoz.`
+                                : `Megálltunk, mert A[${j}] = ${B[index]}! Mivel már szerepel A-ban, nem tesszük bele még egyszer.`
+                        });
+
+                        if (notInA) {
+                            const pos = sorszam;
+                            union.push(B[index]);
+                            sorszam++;
+                            steps.push({
+                                line: 9,
+                                vars: { sorszám: sorszam, index, j },
+                                arrays: [
+                                    { name: 'A', data: A, pointers: {}, states: {} },
+                                    { name: 'B', data: B, pointers: { [index]: ['index'] }, states: { [index]: 'success' } },
+                                    { name: 'unió', data: [...union], pointers: { [pos]: ['sorszám'] }, states: { [pos]: 'success' } }
+                                ],
+                                explanation: `Befűztük ${B[index]}-t az unió[${pos}] helyre, sorszám új értéke: ${sorszam}.`
+                            });
+                        }
+                    }
+
+                    steps.push({
+                        line: 11,
+                        vars: { sorszám: sorszam },
+                        arrays: [
+                            { name: 'A', data: A, pointers: {}, states: {} },
+                            { name: 'B', data: B, pointers: {}, states: {} },
+                            { name: 'unió', data: [...union], pointers: {}, states: Object.fromEntries(union.map((_, i) => [i, 'success'])) }
+                        ],
+                        output: `Unió elemeinek száma: ${union.length} db`,
+                        explanation: 'Az unióképzés befejeződött!'
+                    });
+
+                    return steps;
+                }
+            }
+        ];
+
+        // ============================================================================
+        // 2. ALKALMAZÁS ÁLLAPOT (STATE)
+        // ============================================================================
+
+        const state = {
+            currentAlgoId: 'sorozatszamitas',
+            arrA: [12, 7, 24, 5, 18, 9],
+            arrB: [7, 30, 18, 42, 5],
+            condition: 'even',
+            transform: 'double',
+            steps: [],
+            currentStepIdx: 0,
+            isPlaying: false,
+            playTimer: null,
+            speedMultiplier: 1.0 // 0.5x .. 2.0x
+        };
+
+        // ============================================================================
+        // 3. SEGÉDFÜGGVÉNYEK (ADATGENERÁLÁS, VALIDÁCIÓ)
+        // ============================================================================
+
+        function getCurrentAlgo() {
+            return ALGORITHMS.find(a => a.id === state.currentAlgoId);
+        }
+
+        // Egyedi véletlen számok generálása (metszet/unió esetén halmaz tulajdonság miatt fontos)
+        function generateUniqueRandomArray(len, min = 2, max = 65) {
+            const set = new Set();
+            while (set.size < len) {
+                set.add(Math.floor(Math.random() * (max - min + 1)) + min);
+            }
+            return Array.from(set);
+        }
+
+        function randomizeInputs() {
+            const algo = getCurrentAlgo();
+            const lenA = Math.floor(Math.random() * 2) + 6; // 6 vagy 7 elem
+            let newA = generateUniqueRandomArray(lenA, 3, 75);
+
+            // Ha Kiválasztás tételről van szó, garantálnunk kell legalább 1 megfelelő elemet!
+            if (algo.inputType === 'single_cond_guaranteed') {
+                const cond = CONDITIONS[state.condition];
+                if (!newA.some(cond.test)) {
+                    // Cseréljük az egyik hátsóbb elemet egy biztosan megfelelőre
+                    const validSamples = {
+                        even: [14, 28, 42, 64],
+                        odd: [13, 27, 41, 55],
+                        gt50: [58, 64, 72, 81],
+                        lt20: [4, 9, 12, 17],
+                        div5: [15, 25, 35, 45]
+                    };
+                    const samples = validSamples[state.condition];
+                    const chosen = samples[Math.floor(Math.random() * samples.length)];
+                    const replaceIdx = Math.floor(Math.random() * (newA.length - 2)) + 2; // 2..n-1 közé tesszük, hogy látszódjon a keresés
+                    newA[replaceIdx] = chosen;
+                }
+            }
+
+            state.arrA = newA;
+
+            if (algo.inputType === 'double') {
+                const lenB = Math.floor(Math.random() * 2) + 5; // 5 vagy 6 elem
+                // Legyen 2-3 közös elem A-val, hogy látványos legyen a metszet és az unió
+                const shuffledA = [...newA].sort(() => Math.random() - 0.5);
+                const common = shuffledA.slice(0, 2);
+                const extra = generateUniqueRandomArray(lenB + 3, 3, 75).filter(x => !newA.includes(x)).slice(0, lenB - 2);
+                state.arrB = [...common, ...extra].sort(() => Math.random() - 0.5);
+            }
+
+            renderInputControls();
+            rebuildSimulation();
+        }
+
+        function parseArrayString(str) {
+            const parts = str.split(/[\s,;]+/).filter(Boolean);
+            if (parts.length < 2 || parts.length > 10) {
+                return { error: 'Kérlek 2 és 10 közötti darabszámú egész számot adj meg!' };
+            }
+            const nums = [];
+            for (const p of parts) {
+                const n = Number(p);
+                if (!Number.isInteger(n) || n < -999 || n > 999) {
+                    return { error: `Érvénytelen szám: "${p}". Csak -999 és 999 közötti egész számokat használj!` };
+                }
+                nums.push(n);
+            }
+            return { data: nums };
+        }
+
+        function applyCustomInputs() {
+            const errorBox = document.getElementById('input-error-msg');
+            errorBox.classList.add('hidden');
+            const algo = getCurrentAlgo();
+
+            const inputA = document.getElementById('input-arr-a');
+            if (inputA) {
+                const parsedA = parseArrayString(inputA.value);
+                if (parsedA.error) {
+                    errorBox.textContent = `Első sorozat hiba: ${parsedA.error}`;
+                    errorBox.classList.remove('hidden');
+                    return;
+                }
+
+                // Kiválasztásnál ellenőrizzük az előfeltételt!
+                if (algo.inputType === 'single_cond_guaranteed') {
+                    const condSel = document.getElementById('input-condition');
+                    const condKey = condSel ? condSel.value : state.condition;
+                    const cond = CONDITIONS[condKey];
+                    if (!parsedA.data.some(cond.test)) {
+                        errorBox.textContent = `A Kiválasztás tétel előfeltétele, hogy legalább egy "${cond.desc}" elem legyen a tömbben! Adj meg legalább egy ilyen számot.`;
+                        errorBox.classList.remove('hidden');
+                        return;
+                    }
+                }
+                state.arrA = parsedA.data;
+            }
+
+            const inputB = document.getElementById('input-arr-b');
+            if (inputB) {
+                const parsedB = parseArrayString(inputB.value);
+                if (parsedB.error) {
+                    errorBox.textContent = `Második sorozat hiba: ${parsedB.error}`;
+                    errorBox.classList.remove('hidden');
+                    return;
+                }
+                state.arrB = parsedB.data;
+            }
+
+            const condSel = document.getElementById('input-condition');
+            if (condSel) state.condition = condSel.value;
+
+            const transSel = document.getElementById('input-transform');
+            if (transSel) state.transform = transSel.value;
+
+            rebuildSimulation();
+        }
+
+        // ============================================================================
+        // 4. SZIMULÁCIÓ VEZÉRLÉS ÉS LÉPTETÉS
+        // ============================================================================
+
+        function rebuildSimulation() {
+            stopPlayback();
+            const algo = getCurrentAlgo();
+            state.steps = algo.generateSteps(state);
+            state.currentStepIdx = 0;
+            renderCurrentStep();
+        }
+
+        function goToStep(idx) {
+            if (idx < 0) idx = 0;
+            if (idx >= state.steps.length) idx = state.steps.length - 1;
+            state.currentStepIdx = idx;
+            renderCurrentStep();
+        }
+
+        function nextStep() {
+            if (state.currentStepIdx < state.steps.length - 1) {
+                goToStep(state.currentStepIdx + 1);
+            } else {
+                stopPlayback();
+            }
+        }
+
+        function prevStep() {
+            stopPlayback();
+            if (state.currentStepIdx > 0) {
+                goToStep(state.currentStepIdx - 1);
+            }
+        }
+
+        function togglePlayback() {
+            if (state.isPlaying) {
+                stopPlayback();
+            } else {
+                if (state.currentStepIdx >= state.steps.length - 1) {
+                    state.currentStepIdx = 0;
+                }
+                state.isPlaying = true;
+                updatePlayButtonUI();
+                scheduleNextTick();
+            }
+        }
+
+        function stopPlayback() {
+            state.isPlaying = false;
+            if (state.playTimer) {
+                clearTimeout(state.playTimer);
+                state.playTimer = null;
+            }
+            updatePlayButtonUI();
+        }
+
+        function scheduleNextTick() {
+            if (!state.isPlaying) return;
+            const delay = Math.round(1100 / state.speedMultiplier);
+            state.playTimer = setTimeout(() => {
+                if (!state.isPlaying) return;
+                if (state.currentStepIdx < state.steps.length - 1) {
+                    state.currentStepIdx++;
+                    renderCurrentStep();
+                    scheduleNextTick();
+                } else {
+                    stopPlayback();
+                }
+            }, delay);
+        }
+
+        function updatePlayButtonUI() {
+            const iconPlay = document.getElementById('icon-play');
+            const iconPause = document.getElementById('icon-pause');
+            const text = document.getElementById('play-pause-text');
+            if (state.isPlaying) {
+                iconPlay.classList.add('hidden');
+                iconPause.classList.remove('hidden');
+                text.textContent = 'Szünet';
+            } else {
+                iconPlay.classList.remove('hidden');
+                iconPause.classList.add('hidden');
+                text.textContent = 'Lejátszás';
+            }
+        }
+
+        // ============================================================================
+        // 5. FELÜLET RENDERELÉSE (DOM FRISSÍTÉS)
+        // ============================================================================
+
+        function renderSidebar() {
+            const navSimple = document.getElementById('nav-simple');
+            const navComplex = document.getElementById('nav-complex');
+            navSimple.innerHTML = '';
+            navComplex.innerHTML = '';
+
+            ALGORITHMS.forEach(algo => {
+                const isActive = algo.id === state.currentAlgoId;
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium transition-all flex items-center justify-between ${
+                    isActive
+                        ? 'bg-brand-600 text-white shadow-sm shadow-brand-500/20 font-semibold'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`;
+                btn.innerHTML = `
+                    <span class="truncate">${algo.name}</span>
+                    ${isActive ? '<span class="w-1.5 h-1.5 rounded-full bg-white flex-shrink-0"></span>' : ''}
+                `;
+                btn.addEventListener('click', () => {
+                    selectAlgorithm(algo.id);
+                    closeMobileSidebar();
+                });
+
+                if (algo.category === 'simple') {
+                    navSimple.appendChild(btn);
+                } else {
+                    navComplex.appendChild(btn);
+                }
+            });
+        }
+
+        function selectAlgorithm(algoId) {
+            state.currentAlgoId = algoId;
+            const algo = getCurrentAlgo();
+
+            // Ha kiválasztásra váltunk, biztosítsuk, hogy a meglévő tömbben legyen megfelelő elem
+            if (algo.inputType === 'single_cond_guaranteed') {
+                const cond = CONDITIONS[state.condition];
+                if (!state.arrA.some(cond.test)) {
+                    randomizeInputs();
+                }
+            }
+
+            renderSidebar();
+            renderAlgoHeader();
+            renderInputControls();
+            renderPseudocode();
+            renderQuiz();
+            rebuildSimulation();
+        }
+
+        function renderQuiz() {
+            const algo = getCurrentAlgo();
+            const listContainer = document.getElementById('quiz-list');
+            const scoreBadge = document.getElementById('quiz-score-badge');
+
+            if (!algo.quizzes || !listContainer) return;
+
+            const solvedSet = new Set();
+            const total = algo.quizzes.length;
+            scoreBadge.textContent = `Helyes válaszok: 0 / ${total}`;
+            listContainer.innerHTML = '';
+
+            algo.quizzes.forEach((qItem, qIdx) => {
+                const card = document.createElement('div');
+                card.className = 'p-4 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-3';
+
+                const qTitle = document.createElement('p');
+                qTitle.className = 'text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100';
+                qTitle.textContent = qItem.question;
+                card.appendChild(qTitle);
+
+                const optGrid = document.createElement('div');
+                optGrid.className = 'grid grid-cols-1 md:grid-cols-3 gap-2.5';
+
+                const fbEl = document.createElement('div');
+                fbEl.className = 'hidden p-3 rounded-xl text-xs sm:text-sm font-medium';
+
+                // Válaszlehetőségek véletlenszerű megkeverése (Fisher-Yates algoritmus)
+                const shuffledOptions = [...qItem.options];
+                for (let i = shuffledOptions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [shuffledOptions[i], shuffledOptions[j]] = [shuffledOptions[j], shuffledOptions[i]];
+                }
+
+                shuffledOptions.forEach((opt) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-brand-500 text-left text-xs sm:text-sm text-slate-700 dark:text-slate-200 transition-all shadow-2xs';
+                    btn.textContent = opt.text;
+                    btn.addEventListener('click', () => {
+                        Array.from(optGrid.children).forEach(b => {
+                            b.classList.remove('ring-2', 'ring-emerald-500', 'ring-rose-500', 'bg-emerald-50', 'dark:bg-emerald-950/40', 'bg-rose-50', 'dark:bg-rose-950/40');
+                        });
+                        fbEl.classList.remove('hidden', 'bg-emerald-50', 'dark:bg-emerald-950/40', 'text-emerald-800', 'dark:text-emerald-200', 'bg-rose-50', 'dark:bg-rose-950/40', 'text-rose-800', 'dark:text-rose-200');
+
+                        if (opt.correct) {
+                            btn.classList.add('ring-2', 'ring-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950/40');
+                            fbEl.classList.add('bg-emerald-50', 'dark:bg-emerald-950/40', 'text-emerald-800', 'dark:text-emerald-200');
+                            fbEl.textContent = `✅ ${qItem.explanation}`;
+                            solvedSet.add(qIdx);
+                        } else {
+                            btn.classList.add('ring-2', 'ring-rose-500', 'bg-rose-50', 'dark:bg-rose-950/40');
+                            fbEl.classList.add('bg-rose-50', 'dark:bg-rose-950/40', 'text-rose-800', 'dark:text-rose-200');
+                            fbEl.textContent = '❌ Nem egészen! Próbáld meg újra, vagy nézd meg a fenti szimulációt.';
+                            solvedSet.delete(qIdx);
+                        }
+                        scoreBadge.textContent = `Helyes válaszok: ${solvedSet.size} / ${total}`;
+                    });
+                    optGrid.appendChild(btn);
+                });
+
+                card.appendChild(optGrid);
+                card.appendChild(fbEl);
+                listContainer.appendChild(card);
+            });
+        }
+
+        function renderAlgoHeader() {
+            const algo = getCurrentAlgo();
+            const badge = document.getElementById('algo-category-badge');
+            if (algo.category === 'simple') {
+                badge.textContent = 'Egyszerű programozási tétel';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300';
+            } else {
+                badge.textContent = 'Összetett típusalgoritmus';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300';
+            }
+
+            document.getElementById('algo-title').textContent = algo.name;
+            document.getElementById('algo-description').textContent = algo.description;
+            document.getElementById('algo-when').textContent = algo.when;
+            document.getElementById('algo-example').textContent = algo.example;
+
+            const noteBox = document.getElementById('algo-special-note');
+            if (algo.specialNote) {
+                document.getElementById('algo-special-note-text').textContent = algo.specialNote;
+                noteBox.classList.remove('hidden');
+            } else {
+                noteBox.classList.add('hidden');
+            }
+        }
+
+        function renderInputControls() {
+            const container = document.getElementById('input-controls-container');
+            const errorBox = document.getElementById('input-error-msg');
+            errorBox.classList.add('hidden');
+            container.innerHTML = '';
+
+            const algo = getCurrentAlgo();
+
+            // Első tömb mező
+            const labelA = algo.inputType === 'double' ? 'Első sorozat (A / egyik_sorozat):' : 'Bemeneti számsorozat (vesszővel elválasztva):';
+            const divA = document.createElement('div');
+            divA.innerHTML = `
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">${labelA}</label>
+                <input id="input-arr-a" type="text" value="${state.arrA.join(', ')}"
+                    class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+            `;
+            container.appendChild(divA);
+
+            // Második tömb mező (Metszet, Unió)
+            if (algo.inputType === 'double') {
+                const divB = document.createElement('div');
+                divB.innerHTML = `
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Második sorozat (B / másik_sorozat):</label>
+                    <input id="input-arr-b" type="text" value="${state.arrB.join(', ')}"
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                `;
+                container.appendChild(divB);
+            }
+
+            // Feltétel választó
+            if (algo.inputType === 'single_cond' || algo.inputType === 'single_cond_guaranteed') {
+                const divCond = document.createElement('div');
+                const optionsHtml = Object.entries(CONDITIONS).map(([key, val]) =>
+                    `<option value="${key}" ${state.condition === key ? 'selected' : ''}>${val.label}</option>`
+                ).join('');
+                divCond.innerHTML = `
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Vizsgált tulajdonság (feltétel):</label>
+                    <select id="input-condition" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        ${optionsHtml}
+                    </select>
+                `;
+                container.appendChild(divCond);
+
+                // Ha megváltozik a feltétel kiválasztásnál, azonnal alkalmazza vagy generáljon hozzá
+                divCond.querySelector('select').addEventListener('change', (e) => {
+                    state.condition = e.target.value;
+                    if (algo.inputType === 'single_cond_guaranteed' && !state.arrA.some(CONDITIONS[state.condition].test)) {
+                        randomizeInputs();
+                    } else {
+                        rebuildSimulation();
+                    }
+                });
+            }
+
+            // Átalakítás választó (Másolás)
+            if (algo.inputType === 'single_transform') {
+                const divTr = document.createElement('div');
+                const optionsHtml = Object.entries(TRANSFORMS).map(([key, val]) =>
+                    `<option value="${key}" ${state.transform === key ? 'selected' : ''}>${val.label}</option>`
+                ).join('');
+                divTr.innerHTML = `
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Változtatás művelete:</label>
+                    <select id="input-transform" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        ${optionsHtml}
+                    </select>
+                `;
+                container.appendChild(divTr);
+                divTr.querySelector('select').addEventListener('change', (e) => {
+                    state.transform = e.target.value;
+                    rebuildSimulation();
+                });
+            }
+        }
+
+        function renderPseudocode() {
+            const algo = getCurrentAlgo();
+            const container = document.getElementById('pseudocode-container');
+            container.innerHTML = algo.pseudocode.map((lineText, idx) => `
+                <div id="code-line-${idx}" class="code-line px-3 py-1.5 rounded-lg border-l-4 border-transparent flex items-start gap-3">
+                    <span class="text-slate-500 select-none w-4 text-right flex-shrink-0">${idx + 1}</span>
+                    <pre class="whitespace-pre font-mono">${escapeHtml(lineText)}</pre>
+                </div>
+            `).join('');
+        }
+
+        function renderCurrentStep() {
+            const step = state.steps[state.currentStepIdx];
+            if (!step) return;
+
+            // Lépésszámláló és gombok állapota
+            document.getElementById('step-counter').textContent = `${state.currentStepIdx + 1} / ${state.steps.length}`;
+            document.getElementById('btn-prev').disabled = state.currentStepIdx === 0;
+            document.getElementById('btn-next').disabled = state.currentStepIdx === state.steps.length - 1;
+
+            // Magyarázó szöveg
+            document.getElementById('step-explanation').textContent = step.explanation;
+
+            // Pszeudokód sor kiemelése
+            const algo = getCurrentAlgo();
+            algo.pseudocode.forEach((_, idx) => {
+                const el = document.getElementById(`code-line-${idx}`);
+                if (!el) return;
+                if (idx === step.line) {
+                    el.className = 'code-line px-3 py-1.5 rounded-lg border-l-4 border-brand-400 bg-brand-500/20 text-white font-semibold flex items-start gap-3';
+                } else {
+                    el.className = 'code-line px-3 py-1.5 rounded-lg border-l-4 border-transparent text-slate-300 flex items-start gap-3';
+                }
+            });
+
+            // Változók (Memória) renderelése
+            const varsContainer = document.getElementById('variables-grid');
+            varsContainer.innerHTML = Object.entries(step.vars).map(([k, v]) => `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 flex flex-col">
+                    <span class="text-xs font-mono text-slate-500 dark:text-slate-400 truncate" title="${k}">${k}</span>
+                    <span class="text-base sm:text-lg font-mono font-bold text-slate-900 dark:text-white mt-0.5">${v}</span>
+                </div>
+            `).join('');
+
+            // Oszlopdiagram renderelése rendezésekhez
+            const barsWrapper = document.getElementById('bars-visualization');
+            const barsContainer = document.getElementById('bars-container');
+            if (algo.showBars && step.arrays[0]) {
+                barsWrapper.classList.remove('hidden');
+                const arrObj = step.arrays[0];
+                const maxVal = Math.max(...arrObj.data.map(v => Math.abs(v)), 1);
+                barsContainer.innerHTML = arrObj.data.map((val, idx) => {
+                    const st = arrObj.states?.[idx] || 'default';
+                    const heightPct = Math.max(15, Math.round((Math.max(val, 1) / maxVal) * 100));
+                    const barColor = {
+                        default: 'bg-brand-500/80',
+                        active: 'bg-amber-400',
+                        warning: 'bg-orange-400',
+                        success: 'bg-emerald-500',
+                        error: 'bg-rose-500',
+                        muted: 'bg-slate-400'
+                    }[st];
+                    return `
+                        <div class="flex flex-col items-center flex-1 max-w-[44px] h-full justify-end">
+                            <span class="text-[11px] font-mono font-bold mb-1 text-slate-600 dark:text-slate-300">${val}</span>
+                            <div class="w-full rounded-t-lg transition-all duration-300 ${barColor}" style="height: ${heightPct}%"></div>
+                            <span class="text-[10px] font-mono text-slate-400 mt-1">[${idx}]</span>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                barsWrapper.classList.add('hidden');
+            }
+
+            // Tömbök vizualizációja
+            const arraysContainer = document.getElementById('arrays-visualization');
+            arraysContainer.innerHTML = step.arrays.map(arrObj => {
+                const cellsHtml = arrObj.data.length === 0
+                    ? `<div class="px-4 py-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-400">${arrObj.emptyText || 'Üres tömb'}</div>`
+                    : `<div class="flex flex-wrap gap-2 pt-7">
+                        ${arrObj.data.map((val, idx) => {
+                            const cellState = arrObj.states?.[idx] || 'default';
+                            const pointers = arrObj.pointers?.[idx] || [];
+
+                            const stateClasses = {
+                                default: 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100',
+                                active: 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-500 text-amber-900 dark:text-amber-100 ring-2 ring-amber-400/40 scale-105',
+                                warning: 'bg-orange-50 dark:bg-orange-950/60 border-orange-400 dark:border-orange-500 text-orange-900 dark:text-orange-100',
+                                success: 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 dark:border-emerald-500 text-emerald-900 dark:text-emerald-100 ring-2 ring-emerald-500/30',
+                                error: 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 dark:border-rose-500 text-rose-900 dark:text-rose-100',
+                                muted: 'bg-slate-100/60 dark:bg-slate-800/30 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500'
+                            }[cellState];
+
+                            const pointerHtml = pointers.length > 0
+                                ? `<div class="absolute -top-7 left-1/2 -translate-x-1/2 flex flex-col items-center z-10">
+                                     <span class="px-1.5 py-0.5 rounded-md bg-brand-600 text-white text-[10px] font-mono font-bold whitespace-nowrap shadow-xs">
+                                         ${pointers.join(', ')}
+                                     </span>
+                                     <span class="w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-brand-600"></span>
+                                   </div>`
+                                : '';
+
+                            return `
+                                <div class="relative flex flex-col items-center">
+                                    ${pointerHtml}
+                                    <div class="array-cell w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 flex items-center justify-center font-mono font-bold text-base sm:text-lg shadow-2xs ${stateClasses}">
+                                        ${val === null ? '?' : val}
+                                    </div>
+                                    <span class="mt-1 text-[11px] font-mono text-slate-400 dark:text-slate-500">[${idx}]</span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>`;
+
+                return `
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="font-mono font-bold text-sm text-slate-700 dark:text-slate-200">${arrObj.name}</span>
+                            <span class="text-xs font-mono text-slate-400">(${arrObj.data.length} elem)</span>
+                        </div>
+                        ${cellsHtml}
+                    </div>
+                `;
+            }).join('');
+
+            // Kimenet doboz (Ki:)
+            const outputBox = document.getElementById('output-box');
+            if (step.output) {
+                document.getElementById('output-text').textContent = step.output;
+                outputBox.classList.remove('hidden');
+            } else {
+                outputBox.classList.add('hidden');
+            }
+        }
+
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        // ============================================================================
+        // 6. ESEMÉNYKEZELŐK ÉS INICIALIZÁLÁS
+        // ============================================================================
+
+        function openMobileSidebar() {
+            document.getElementById('sidebar').classList.remove('-translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.remove('hidden');
+        }
+
+        function closeMobileSidebar() {
+            document.getElementById('sidebar').classList.add('-translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.add('hidden');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Mobil menü
+            document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
+            document.getElementById('sidebar-backdrop').addEventListener('click', closeMobileSidebar);
+
+            // Sötét / világos téma váltás
+            const themeBtn = document.getElementById('theme-toggle');
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+            }
+            themeBtn.addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+            });
+
+            // Bemenet gombok
+            document.getElementById('btn-random-input').addEventListener('click', randomizeInputs);
+            document.getElementById('btn-apply-input').addEventListener('click', applyCustomInputs);
+
+            // Szimuláció vezérlők
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                stopPlayback();
+                goToStep(0);
+            });
+            document.getElementById('btn-prev').addEventListener('click', prevStep);
+            document.getElementById('btn-next').addEventListener('click', () => {
+                stopPlayback();
+                nextStep();
+            });
+            document.getElementById('btn-play-pause').addEventListener('click', togglePlayback);
+
+            // Sebesség csúszka
+            const speedSlider = document.getElementById('speed-slider');
+            const speedLabel = document.getElementById('speed-label');
+            const speedMap = { 1: 0.5, 2: 0.75, 3: 1.0, 4: 1.5, 5: 2.5 };
+            speedSlider.addEventListener('input', (e) => {
+                const mult = speedMap[e.target.value] || 1.0;
+                state.speedMultiplier = mult;
+                speedLabel.textContent = `${mult.toFixed(mult % 1 === 0 ? 1 : 2)}x`;
+            });
+
+            // Billentyűzet támogatás (Balra / Jobbra nyíl a léptetéshez)
+            document.addEventListener('keydown', (e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+                if (e.key === 'ArrowRight') {
+                    stopPlayback();
+                    nextStep();
+                } else if (e.key === 'ArrowLeft') {
+                    prevStep();
+                } else if (e.key === ' ') {
+                    e.preventDefault();
+                    togglePlayback();
+                }
+            });
+
+            // Kezdő algoritmus betöltése
+            selectAlgorithm('sorozatszamitas');
+        });
+    </script>
+</body>
+</html>
